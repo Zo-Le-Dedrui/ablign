@@ -113,7 +113,7 @@ const interfaceBody = extension.slice(
 const settingsBody = fs.readFileSync(path.join(root, "src", "align.ts"), "utf8");
 const known = (name: string) =>
   new RegExp(`\\b${name}\\??:`).test(interfaceBody) ||
-  new RegExp(`\\b${name}: number;`).test(settingsBody);
+  new RegExp(`\\b${name}: (number|Material);`).test(settingsBody);
 const unread = emittedKeys.filter((key) => !known(key));
 check(
   "dialog fields are read",

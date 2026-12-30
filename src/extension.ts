@@ -34,6 +34,7 @@ import {
   chainReference,
   prepareGuide,
   DEFAULT_SETTINGS,
+  INSTRUMENT_SETTINGS,
   type AlignResult,
   type AlignSettings,
 } from "./align.js";
@@ -485,6 +486,14 @@ export function activate(activation: ActivationContext) {
         range: `${seconds.toFixed(1)} s selected`,
         tracks: names,
         chain: false,
+        // What switching between voice and instrument puts on the sliders.
+        presets: {
+          voice: { maxShift: DEFAULT_SETTINGS.maxShiftMs, hold: DEFAULT_SETTINGS.holdPercent },
+          instrument: {
+            maxShift: INSTRUMENT_SETTINGS.maxShiftMs,
+            hold: INSTRUMENT_SETTINGS.holdPercent,
+          },
+        },
         settings: {
           strength: DEFAULT_SETTINGS.strength,
           maxShift: DEFAULT_SETTINGS.maxShiftMs,
@@ -495,12 +504,13 @@ export function activate(activation: ActivationContext) {
         },
       },
       470,
-      610,
+      650,
     );
 
     if (!answer.apply) return;
 
     const settings: AlignSettings = {
+      material: answer.material === "instrument" ? "instrument" : "voice",
       strength: answer.strength ?? DEFAULT_SETTINGS.strength,
       maxShiftMs: answer.maxShiftMs ?? DEFAULT_SETTINGS.maxShiftMs,
       smoothingMs: answer.smoothingMs ?? DEFAULT_SETTINGS.smoothingMs,

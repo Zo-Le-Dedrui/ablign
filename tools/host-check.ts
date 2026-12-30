@@ -6,7 +6,8 @@
  * takes the result, so everything between the click and the placed clip runs in
  * the bundle that ships.
  *
- *   npx tsx tools/host-check.ts
+ *   npx tsx tools/host-check.ts              as voices
+ *   npx tsx tools/host-check.ts instrument   as instruments
  */
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -14,6 +15,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { decodeAudioFile, encodeWavFloat32 } from "../src/audio/codec.js";
 
+const material = process.argv[2] ?? "voice";
 const RATE = 44100;
 const SECONDS = 6;
 const LATE = 0.06;
@@ -107,7 +109,11 @@ const host = {
         messages.push(/"message":"([^"]*)"/.exec(page)?.[1] ?? "?");
         done('{"apply":false}');
         finish();
-      } else done(JSON.stringify({ apply: true, guide: 0, dubs: [1], destination: "replace" }));
+      } else {
+        const preset = material === "instrument" ? { maxShiftMs: 80, holdPercent: 50 } : {};
+        const answer = { apply: true, guide: 0, dubs: [1], destination: "replace", material };
+        done(JSON.stringify({ ...answer, ...preset }));
+      }
     },
     showProgressDialog: (_: unknown, ready: (d: unknown) => void) =>
       ready({

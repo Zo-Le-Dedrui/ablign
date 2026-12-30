@@ -36,6 +36,7 @@ This is safe for the result: a track's mute sits downstream of its device chain,
 
 | Control | Default | What it does |
 |---|---|---|
+| **Type** | Voice | **Voice** or **Instrument** (guitar, bass, keys). See below. |
 | **Strength** | 100 % | How much of the measured correction to apply. 0 % is an exact bypass. |
 | **Max shift** | 200 ms | The furthest a double may be moved, and the first control to reach for when a syllable lands on the wrong word. Also the DTW band, so raising it costs time and memory. |
 | **Smoothing** | 60 ms | How strongly the warp curve resists bending. The raw path jitters inside held vowels where many alignments cost nearly the same. More of it stretches more gently, less follows the match more literally. |
@@ -45,6 +46,22 @@ This is safe for the result: a track's mute sits downstream of its device chain,
 | **Put it** | Replace, original to a take lane | The aligned take lands on the track, and Live keeps the one it displaced on a take lane below. Also: a new audio track, or a new take lane. |
 
 Every control has a **?** next to it in the dialog that says what it does and which way to move it.
+
+### Voice and Instrument
+
+A doubled guitar lines up by different things. In Instrument mode only the moments where both takes strike a note set the timing, the curve runs straight between them so a ringing chord is not stretched for nothing, and nothing is protected as a sibilant. Switching also sets Max shift to 80 ms and Hold to 50: a riff repeats, so with a voice's 200 ms of room the matcher can slip a whole note on a fast part. Keep Max shift below the gap between two notes.
+
+`tools/instrument-takes.py` synthesises doubled parts with known note times (plucked strings, two performances each). Mean error at the attacks as heard, 12 takes of each, on parts nothing was tuned on:
+
+| Part | Unaligned | Voice mode | Instrument mode |
+|---|---|---|---|
+| Strummed chords | 19.5 ms | 5.6 ms | **4.1 ms** |
+| Picked notes | 18.7 ms | 4.0 ms | **1.9 ms** |
+| Power chords, distorted | 19.8 ms | 6.0 ms | **4.7 ms** |
+| Fast sixteenths, distorted | 19.3 ms | 25.9 ms | **6.0 ms** |
+| Bass | 16.4 ms | 6.0 ms | **3.8 ms** |
+
+Halfway between two attacks the curve strays 1 to 6 ms from a straight line, against 18 to 33 in Voice mode. It has not been tried on recorded guitars yet, and drums are not what it was made for.
 
 ### When the double does not sing every word
 
@@ -168,7 +185,7 @@ Live's own rendering usually costs more than the alignment does, and the guide i
 - **No group tracks.** A group of audio tracks is an `AudioTrack` to the API, but Live refuses to render one, so groups are left out of the selection. Pick the tracks inside the group.
 - **WSOLA, not Élastique.** Held vowels stretched hard can warble. Lowering Max stretch is the lever, at the cost of tightness.
 - **The takes must be the same part.** A poor match is logged rather than raised, so a confident wrong answer on genuinely different material is possible. A finished run never interrupts: only a request Ablign cannot carry out, or one that failed, opens a dialog.
-- **Monophonic material.** The features describe one spectral shape per frame; two singers in one track will not align sensibly. A stereo backing pair is fine — align the left and right tracks separately against the lead, which is what ticking both does.
+- **One part per track.** The features describe one spectral shape per frame; two singers in one track will not align sensibly. A stereo backing pair is fine — align the left and right tracks separately against the lead, which is what ticking both does.
 
 ## Requirements
 

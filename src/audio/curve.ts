@@ -31,6 +31,8 @@ export interface CurveOptions {
    * through the silence before it, where nothing plays.
    */
   evidence?: Float32Array;
+  /** Run straight between the frames with evidence rather than curving through them. */
+  straight?: boolean;
   /** How much of the measured correction to apply, 0–1. */
   strength: number;
   /** Length over which the curve resists bending, in frames. */
@@ -45,6 +47,9 @@ const BEND = 0.3;
 const LEAST_EVIDENCE = 0.001;
 /** Pull towards an even pace everywhere, just enough to straighten silence. */
 const EVEN_PACE = 0.001;
+/** The two above, for a curve meant to run straight between attacks. */
+const STRAIGHT_LEAST = 1e-5;
+const STRAIGHT_PACE = 0.3;
 /**
  * The same pull on material that resists being stretched. Firm, not rigid: at
  * 100 the sibilants pushed the phonemes either side of them off their mark.
@@ -136,15 +141,17 @@ export function shapeWarpCurve(map: Float32Array, options: CurveOptions): Float3
     options.evidence && options.evidence.length >= n ? options.evidence : undefined;
   const resist = options.resist && options.resist.length >= n ? options.resist : undefined;
 
+  const bend = (BEND * options.smoothingFrames) ** 4;
+  const even = options.straight ? STRAIGHT_PACE : EVEN_PACE;
+  const least = options.straight ? STRAIGHT_LEAST : LEAST_EVIDENCE;
   const weight = new Float64Array(n);
-  for (let i = 0; i < n; i++) weight[i] = Math.max(LEAST_EVIDENCE, evidence ? evidence[i]! : 1);
+  for (let i = 0; i < n; i++) weight[i] = Math.max(least, evidence ? evidence[i]! : 1);
   weight[0] = PIN;
   weight[n - 1] = PIN;
 
-  const bend = (BEND * options.smoothingFrames) ** 4;
   const pace = new Float64Array(n - 1);
   for (let i = 0; i < n - 1; i++) {
-    pace[i] = EVEN_PACE + RESIST_PACE * (resist ? Math.min(1, Math.max(0, resist[i]!)) : 0);
+    pace[i] = even + RESIST_PACE * (resist ? Math.min(1, Math.max(0, resist[i]!)) : 0);
   }
 
   const diagonal = weight.slice();

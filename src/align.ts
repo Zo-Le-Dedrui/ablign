@@ -11,6 +11,7 @@ import {
   FEATURE_SIZE,
   FFT_SIZE,
   HOP,
+  ONSET_SIZE,
   type FeatureTrack,
 } from "./audio/features.js";
 import { alignFeatureTracks, coarsen } from "./audio/dtw.js";
@@ -19,7 +20,12 @@ import { adaptVoice } from "./audio/adapt.js";
 import { fineEnvelope, refineMap } from "./audio/refine.js";
 import { warpChannels } from "./audio/wsola.js";
 
+/** What is being doubled. The two line up by different things. */
+export type Material = "voice" | "instrument";
+
 export interface AlignSettings {
+  /** Decides what the timing is read from; see `attackEvidence`. */
+  material: Material;
   /** How much of the measured correction to apply, 0–100 %. */
   strength: number;
   /** Widest correction the alignment may use, in milliseconds. */
@@ -48,6 +54,7 @@ export interface AlignSettings {
 }
 
 export const DEFAULT_SETTINGS: AlignSettings = {
+  material: "voice",
   strength: 100,
   // 300 was a guess and too permissive: given that much room the matcher will
   // reach two syllables away and take the wrong one, which is the wrong-word
@@ -66,6 +73,22 @@ export const DEFAULT_SETTINGS: AlignSettings = {
   // they are not (43 ms of spurious drift on an already-tight take becomes 12).
   // That is a trade to make deliberately, not one to impose.
   holdPercent: 0,
+};
+
+/**
+ * Where the dialog starts for guitars, basses, keys.
+ *
+ * A riff repeats: the next strum looks exactly like this one, and at a sixteenth
+ * it is a little over 100 ms away. With the voice's 200 ms of room the matcher
+ * slipped a whole note on fast parts, 25 ms of mean error against 6 here. Two
+ * takes of a riff are rarely further apart than this anyway. Hold is on for the
+ * same reason, repeated notes being the ambiguity it was made for.
+ */
+export const INSTRUMENT_SETTINGS: AlignSettings = {
+  ...DEFAULT_SETTINGS,
+  material: "instrument",
+  maxShiftMs: 80,
+  holdPercent: 50,
 };
 
 export interface AlignHooks {
@@ -159,6 +182,7 @@ export async function matchAgainst(
     throw new Error("The two renders have different sample rates.");
   }
   const sampleRate = guide.sampleRate;
+  const instrument = settings.material === "instrument";
   if (dub.length < FFT_SIZE * 4) {
     throw new Error("Selection is too short to align — use at least half a second.");
   }
@@ -243,8 +267,12 @@ export async function matchAgainst(
   const refined = refineMap(map, guide.envelope, fineEnvelope(dubMono), audible, sampleRate);
 
   const curve = shapeWarpCurve(refined, {
-    resist: sibilantRuns(dubFeatures, refined),
-    evidence: pathEvidence(guide.features[0]!, dubFeatures, map, audible),
+    ...(instrument
+      ? { evidence: attackEvidence(guide.features[0]!, dubFeatures, map), straight: true }
+      : {
+          resist: sibilantRuns(dubFeatures, refined),
+          evidence: pathEvidence(guide.features[0]!, dubFeatures, map, audible),
+        }),
     strength: Math.min(1, Math.max(0, settings.strength / 100)),
     smoothingFrames: Math.max(
       0,
@@ -364,6 +392,55 @@ function change(track: FeatureTrack): Float32Array {
   }
   const top = Float32Array.from(out).sort()[Math.floor(0.95 * (n - 1))]! || 1;
   for (let i = 0; i < n; i++) out[i] = Math.min(1, out[i]! / top);
+  return out;
+}
+
+/** Share of a hard attack below which a rise is ringing or string noise. */
+const ATTACK_FLOOR = 0.35;
+
+/**
+ * How far to believe the map at each guide frame, for an instrument.
+ *
+ * Only where both takes strike a note. A ringing chord does change, as strings
+ * beat and die away, but never in the same way twice, and following that would
+ * stretch the sustain for nothing. Measured halfway between two attacks, the
+ * curve strays 2 to 6 ms from a straight line instead of 15 to 31.
+ */
+function attackEvidence(
+  guide: FeatureTrack,
+  dub: FeatureTrack,
+  map: Float32Array,
+): Float32Array {
+  const inGuide = attacks(guide);
+  const inDub = attacks(dub);
+  const out = new Float32Array(map.length);
+  for (let i = 0; i < map.length; i++) {
+    const at = Math.min(dub.frameCount - 1, Math.max(0, Math.round(map[i]!)));
+    let near = 0;
+    for (let k = Math.max(0, at - 1); k <= Math.min(dub.frameCount - 1, at + 1); k++) {
+      near = Math.max(near, inDub[k]!);
+    }
+    out[i] = Math.sqrt(inGuide[i]! * near);
+  }
+  return out;
+}
+
+/** Where a note is struck, 0 to 1: how much the onset bands rise in one frame. */
+function attacks(track: FeatureTrack): Float32Array {
+  const n = track.frameCount;
+  const out = new Float32Array(n);
+  for (let i = 1; i < n; i++) {
+    let rise = 0;
+    for (let b = 0; b < ONSET_SIZE; b++) {
+      const before = track.onset[(i - 1) * ONSET_SIZE + b]!;
+      rise += Math.max(0, track.onset[i * ONSET_SIZE + b]! - before);
+    }
+    out[i] = rise * track.loudness[i]!;
+  }
+  const top = Float32Array.from(out).sort()[Math.floor(0.97 * (n - 1))]! || 1;
+  for (let i = 0; i < n; i++) {
+    out[i] = Math.max(0, Math.min(1, out[i]! / top) - ATTACK_FLOOR) / (1 - ATTACK_FLOOR);
+  }
   return out;
 }
 

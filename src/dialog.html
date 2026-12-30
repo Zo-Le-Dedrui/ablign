@@ -482,6 +482,22 @@
 
           <div class="field wide">
             <span class="name">
+              <label for="material">Type</label>
+              <button type="button" class="help" data-help="material" aria-label="What Type does">?</button>
+            </span>
+            <span class="select">
+              <select id="material">
+                <option value="voice">Voice</option>
+                <option value="instrument">Instrument (guitar, bass, keys)</option>
+              </select>
+            </span>
+          </div>
+          <div class="explain" data-for="material">
+            <p>What the takes are. Voice follows the syllables and leaves an s at its own length. Instrument lines up the attacks and leaves what rings between them alone. Switching also sets Max shift and Hold to suit: a riff repeats itself, so Ablign must not look as far as the next note. On very fast parts, keep Max shift below the gap between two notes.</p>
+          </div>
+
+          <div class="field wide">
+            <span class="name">
               <label for="guide">Guide</label>
               <button type="button" class="help" data-help="guide" aria-label="What Guide means">?</button>
             </span>
@@ -761,6 +777,16 @@
           show();
         }
 
+        const material = document.getElementById("material");
+        material.addEventListener("change", () => {
+          const preset = payload.presets[material.value];
+          for (const id of Object.keys(preset)) {
+            const input = document.getElementById(id);
+            input.value = String(preset[id]);
+            input.dispatchEvent(new Event("input"));
+          }
+        });
+
         validate();
 
         applyButton.addEventListener("click", () => {
@@ -772,6 +798,7 @@
               .map(({ box }) => Number(box.value)),
             destination: destination.value,
             chain: chainBox.checked,
+            material: document.getElementById("material").value,
             strength: Number(document.getElementById("strength").value),
             maxShiftMs: Number(document.getElementById("maxShift").value),
             smoothingMs: Number(document.getElementById("smoothing").value),

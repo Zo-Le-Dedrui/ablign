@@ -23,7 +23,13 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import { matchAgainst, prepareGuide, DEFAULT_SETTINGS, type AlignSettings } from "../src/align.js";
+import {
+  matchAgainst,
+  prepareGuide,
+  DEFAULT_SETTINGS,
+  INSTRUMENT_SETTINGS,
+  type AlignSettings,
+} from "../src/align.js";
 import { warpChannels } from "../src/audio/wsola.js";
 import { decodeAudioFile, toMono, type DecodedAudio } from "../src/audio/codec.js";
 
@@ -301,7 +307,10 @@ const at = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.floor(q
 const over = (v: number[], ms: number) => (100 * v.filter((x) => x > ms).length) / v.length;
 
 const overrides = JSON.parse(option("settings", "{}")) as Partial<AlignSettings>;
-const settings = { ...DEFAULT_SETTINGS, ...overrides };
+const settings = {
+  ...(option("material", "voice") === "instrument" ? INSTRUMENT_SETTINGS : DEFAULT_SETTINGS),
+  ...overrides,
+};
 const SETS: [string, string[], number][] = [
   ["tuning", TUNING, 0],
   ["held out", HELD_OUT, 5000],

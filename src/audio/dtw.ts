@@ -34,7 +34,7 @@ const SILENT_BELOW = 0.1;
  * They are summed rather than blended, so this only decides how loudly the
  * transitions get to speak over the sustains.
  */
-const ONSET_WEIGHT = 0.15;
+const ONSET_WEIGHT = 0.3;
 
 const STEP_DIAGONAL = 0;
 const STEP_WIDE = 1; // (i-1, j-2): the dub covers two frames while the guide covers one

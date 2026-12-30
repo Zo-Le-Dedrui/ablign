@@ -13,6 +13,8 @@
  *
  *   npx tsx tools/speech-check.ts            tuning takes and held-out takes
  *   npx tsx tools/speech-check.ts --takes 24 more of each
+ *   npx tsx tools/speech-check.ts --sung dir sung takes made by sing-takes.py
+ *   npx tsx tools/speech-check.ts --map      the curve only, much faster
  *
  * Needs `flite` on the PATH (`apt install flite`); skips itself without it.
  */
@@ -21,7 +23,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import { alignTake, DEFAULT_SETTINGS, type AlignSettings } from "../src/align.js";
+import { matchAgainst, prepareGuide, DEFAULT_SETTINGS, type AlignSettings } from "../src/align.js";
 import { warpChannels } from "../src/audio/wsola.js";
 import { decodeAudioFile, toMono, type DecodedAudio } from "../src/audio/codec.js";
 
@@ -32,6 +34,10 @@ const option = (name: string, fallback: string): string => {
   return at >= 0 ? process.argv[at + 1]! : fallback;
 };
 const TAKES = Number(option("takes", "12"));
+/** A folder made by `sing-takes.py`: sung takes instead of spoken ones. */
+const SUNG = option("sung", "");
+/** Score the curve and skip the stretch, which is most of the time. */
+const MAP_ONLY = process.argv.includes("--map");
 
 try {
   execFileSync("flite", ["-lv"], { stdio: "ignore" });
@@ -159,7 +165,7 @@ const KINDS: Kind[] = ["same singer", "other singer", "words missing", "already 
 /** Mean error at the phoneme boundaries, as heard, that each kind may reach, ms. */
 const LIMITS: Record<Kind, number> = {
   "same singer": 5,
-  "other singer": 24,
+  "other singer": 20,
   "words missing": 5,
   "already tight": 4,
   "noisy, wide": 5,
@@ -250,28 +256,43 @@ interface Score {
   map: number[];
   /** What the listener gets: the map plus wherever the stretch really read, ms. */
   heard: number[];
+  /**
+   * Map against truth halfway through each phoneme, ms. Nobody hears a held
+   * vowel being out of place there, but they hear it being stretched and
+   * squeezed on the way, which is what a large number here means.
+   */
+  held: number[];
 }
 
 async function score(take: Take, settings: AlignSettings): Promise<Score> {
-  const result = await alignTake(take.guide, take.dub, settings);
+  const result = await matchAgainst(prepareGuide(take.guide, settings), take.dub, settings);
 
   // Push a ramp through the same grains: its value in the output *is* the
   // position each output sample was read from.
-  const ramp = new Float32Array(take.dub.length);
-  for (let i = 0; i < ramp.length; i++) ramp[i] = i / 1024;
-  const [read] = await warpChannels([ramp], toMono(take.dub), {
-    sampleRate: SAMPLE_RATE,
-    inputAt: result.inputAt,
-    outputLength: take.guide.length,
-  });
+  let read: Float32Array | undefined;
+  if (!MAP_ONLY) {
+    const ramp = new Float32Array(take.dub.length);
+    for (let i = 0; i < ramp.length; i++) ramp[i] = i / 1024;
+    [read] = await warpChannels([ramp], toMono(take.dub), {
+      sampleRate: SAMPLE_RATE,
+      inputAt: result.inputAt,
+      outputLength: take.guide.length,
+    });
+  }
 
-  const out: Score = { before: [], map: [], heard: [] };
+  const out: Score = { before: [], map: [], heard: [], held: [] };
   for (const [g, d] of take.truth) {
     const at = Math.round(g * SAMPLE_RATE);
     out.before.push(Math.abs(d - g) * 1000);
     out.map.push(Math.abs(result.inputAt(at) / SAMPLE_RATE - d) * 1000);
-    out.heard.push(Math.abs((read![at]! * 1024) / SAMPLE_RATE - d) * 1000);
+    out.heard.push(Math.abs((read ? read[at]! * 1024 : result.inputAt(at)) / SAMPLE_RATE - d) * 1000);
   }
+  take.truth.forEach(([g, d], i) => {
+    const next = take.truth[i + 1];
+    if (!next || next[0] - g > 1.2) return;
+    const middle = result.inputAt(((g + next[0]) / 2) * SAMPLE_RATE) / SAMPLE_RATE;
+    out.held.push(Math.abs(middle - (d + next[1]) / 2) * 1000);
+  });
   return out;
 }
 
@@ -286,14 +307,38 @@ const SETS: [string, string[], number][] = [
   ["held out", HELD_OUT, 5000],
 ];
 
-async function scoreKind(set: number, kind: Kind): Promise<Score> {
-  const [, texts, base] = SETS[set]!;
-  const total: Score = { before: [], map: [], heard: [] };
-  for (let i = 0; i < TAKES; i++) {
-    const s = await score(buildTake(kind, texts[i % texts.length]!, base + i), settings);
+interface SungTake {
+  set: string;
+  kind: string;
+  name: string;
+  truth: [number, number][];
+}
+const sung: SungTake[] = SUNG
+  ? (JSON.parse(fs.readFileSync(path.join(SUNG, "takes.json"), "utf8")) as SungTake[])
+  : [];
+const kinds: string[] = SUNG ? [...new Set(sung.map((t) => t.kind))] : KINDS;
+
+function* takesOf(set: number, kind: string): Generator<Take> {
+  const [label, texts, base] = SETS[set]!;
+  if (!SUNG) {
+    for (let i = 0; i < TAKES; i++) yield buildTake(kind as Kind, texts[i % texts.length]!, base + i);
+    return;
+  }
+  const load = (name: string) =>
+    decodeAudioFile(new Uint8Array(fs.readFileSync(path.join(SUNG, `${name}.wav`))));
+  for (const t of sung.filter((t) => t.set === label && t.kind === kind).slice(0, TAKES)) {
+    yield { guide: load(`${t.name}_guide`), dub: load(`${t.name}_dub`), truth: t.truth };
+  }
+}
+
+async function scoreKind(set: number, kind: string): Promise<Score> {
+  const total: Score = { before: [], map: [], heard: [], held: [] };
+  for (const take of takesOf(set, kind)) {
+    const s = await score(take, settings);
     total.before.push(...s.before);
     total.map.push(...s.map);
     total.heard.push(...s.heard);
+    total.held.push(...s.held);
   }
   return total;
 }
@@ -302,11 +347,11 @@ async function scoreKind(set: number, kind: Kind): Promise<Score> {
 const worker = option("worker", "");
 if (worker) {
   const [set, kind] = worker.split(":").map(Number);
-  fs.writeSync(1, JSON.stringify(await scoreKind(set!, KINDS[kind!]!)));
+  fs.writeSync(1, JSON.stringify(await scoreKind(set!, kinds[kind!]!)));
   process.exit(0);
 }
 
-const jobs = SETS.flatMap((_, set) => KINDS.map((_, kind) => `${set}:${kind}`));
+const jobs = SETS.flatMap((_, set) => kinds.map((_, kind) => `${set}:${kind}`));
 const scores = new Map<string, Score>();
 const queue = [...jobs];
 await Promise.all(
@@ -324,15 +369,16 @@ await Promise.all(
 
 let failed = false;
 SETS.forEach(([label], set) => {
-  console.log(`\n  ${label.padEnd(16)} before     map    heard   median     p95   >30 ms  >60 ms`);
+  console.log(`\n  ${label.padEnd(16)} before     map    heard   median     p95   >30 ms  >60 ms    held`);
   const f = (x: number) => x.toFixed(1).padStart(8);
-  KINDS.forEach((kind, k) => {
-    const { before, map, heard } = scores.get(`${set}:${k}`)!;
+  kinds.forEach((kind, k) => {
+    const { before, map, heard, held } = scores.get(`${set}:${k}`)!;
     console.log(
-      `  ${kind.padEnd(14)}${f(mean(before))}${f(mean(map))}${f(mean(heard))} ${f(at(heard, 0.5))}${f(at(heard, 0.95))} ${f(over(heard, 30))}${f(over(heard, 60))}`,
+      `  ${kind.padEnd(15)}${f(mean(before))}${f(mean(map))}${f(mean(heard))} ${f(at(heard, 0.5))}${f(at(heard, 0.95))} ${f(over(heard, 30))}${f(over(heard, 60))}${f(mean(held))}`,
     );
-    if (mean(heard) > LIMITS[kind]) {
-      console.log(`  FAIL ${kind}: ${mean(heard).toFixed(1)} ms, limit ${LIMITS[kind]}`);
+    const limit = SUNG ? Infinity : LIMITS[kind as Kind];
+    if (mean(heard) > limit) {
+      console.log(`  FAIL ${kind}: ${mean(heard).toFixed(1)} ms, limit ${limit}`);
       failed = true;
     }
   });

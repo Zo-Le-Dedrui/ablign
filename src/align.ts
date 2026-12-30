@@ -15,6 +15,7 @@ import {
 } from "./audio/features.js";
 import { alignFeatureTracks, coarsen } from "./audio/dtw.js";
 import { peakShiftFrames, shapeWarpCurve } from "./audio/curve.js";
+import { adaptVoice } from "./audio/adapt.js";
 import { fineEnvelope, refineMap } from "./audio/refine.js";
 import { warpChannels } from "./audio/wsola.js";
 
@@ -72,15 +73,13 @@ export interface AlignHooks {
   shouldAbort?: () => boolean;
 }
 
-export interface AlignResult {
+export interface AlignResult extends Match {
   channels: Float32Array[];
   sampleRate: number;
   /** Largest correction actually applied, in milliseconds. */
   peakShiftMs: number;
   /** Mean per-frame path cost, 0–2. Above ~0.5 the takes probably differ. */
   cost: number;
-  /** Output sample -> the double's sample it was asked to play; for the benches. */
-  inputAt: (outputSample: number) => number;
 }
 
 /**
@@ -142,12 +141,20 @@ export function chainReference(
   };
 }
 
-export async function alignAgainst(
+/** Where the double has to be read from, before any audio is touched. */
+export interface Match {
+  /** Output sample -> the double's sample to play there. */
+  inputAt: (outputSample: number) => number;
+  peakShiftMs: number;
+  cost: number;
+}
+
+export async function matchAgainst(
   guide: PreparedGuide,
   dub: DecodedAudio,
   settings: AlignSettings,
   hooks: AlignHooks = {},
-): Promise<AlignResult> {
+): Promise<Match> {
   if (guide.sampleRate !== dub.sampleRate) {
     throw new Error("The two renders have different sample rates.");
   }
@@ -198,10 +205,28 @@ export async function alignAgainst(
 
   const fineRadius = coarsePath ? Math.max(2, Math.round(radius / FINE_DIVISOR)) : radius;
 
-  const { map, cost } = await alignFeatureTracks(guide.features, dubFeatures, fineRadius, inertia, {
+  const first = await alignFeatureTracks(guide.features, dubFeatures, fineRadius, inertia, {
     onProgress: (fraction) => hooks.onStage?.("Matching", 0.15 + fraction * 0.35) ?? Promise.resolve(),
     ...(hooks.shouldAbort ? { shouldAbort: hooks.shouldAbort } : {}),
   }, coarsePath);
+
+  // Now that it is roughly known which moment is which, learn what separates the
+  // two voices and match again without it. The cost reported stays the first
+  // pass's, because the mismatch warning is calibrated on unadapted voices.
+  const cost = first.cost;
+  let map = first.map;
+  for (let pass = 0; pass < VOICE_PASSES; pass++) {
+    if (hooks.shouldAbort?.()) throw new Error("Cancelled.");
+    const adapted = adaptVoice(dubFeatures, guide.features[0]!, map);
+    ({ map } = await alignFeatureTracks(
+      guide.features,
+      adapted,
+      fineRadius,
+      inertia,
+      hooks.shouldAbort ? { shouldAbort: hooks.shouldAbort } : {},
+      coarsePath,
+    ));
+  }
 
   // Audibility along the path: what the output plays at guide frame i is the
   // dub's material at map[i], so that is the loudness that counts.
@@ -255,10 +280,25 @@ export async function alignAgainst(
     return frame * HOP + centre;
   };
 
-  await hooks.onStage?.("Stretching", 0.5);
-  const channels = await warpChannels(dub.channels, dubMono, {
-    sampleRate,
+  return {
     inputAt,
+    peakShiftMs: (peakShiftFrames(curve) * HOP * 1000) / sampleRate,
+    cost,
+  };
+}
+
+export async function alignAgainst(
+  guide: PreparedGuide,
+  dub: DecodedAudio,
+  settings: AlignSettings,
+  hooks: AlignHooks = {},
+): Promise<AlignResult> {
+  const match = await matchAgainst(guide, dub, settings, hooks);
+
+  await hooks.onStage?.("Stretching", 0.5);
+  const channels = await warpChannels(dub.channels, toMono(dub), {
+    sampleRate: guide.sampleRate,
+    inputAt: match.inputAt,
     outputLength: guide.length,
     onProgress: (fraction) =>
       hooks.onStage?.("Stretching", 0.5 + fraction * 0.5) ?? Promise.resolve(),
@@ -267,10 +307,8 @@ export async function alignAgainst(
 
   return {
     channels,
-    sampleRate,
-    peakShiftMs: (peakShiftFrames(curve) * HOP * 1000) / sampleRate,
-    cost,
-    inputAt,
+    sampleRate: guide.sampleRate,
+    ...match,
   };
 }
 
@@ -278,6 +316,9 @@ export async function alignAgainst(
 const COARSE_FACTOR = 2;
 /** How much narrower the fine band is once a coarse pass has centred it. */
 const FINE_DIVISOR = 1;
+
+/** Times the voices are compared and the match redone. A third changes nothing. */
+const VOICE_PASSES = 2;
 
 /** What a frame is worth where the sound is not changing at all. */
 const STEADY_EVIDENCE = 0.02;

@@ -45,8 +45,11 @@ const BEND = 0.3;
 const LEAST_EVIDENCE = 0.001;
 /** Pull towards an even pace everywhere, just enough to straighten silence. */
 const EVEN_PACE = 0.001;
-/** The same pull on material that resists being stretched. */
-const RESIST_PACE = 100;
+/**
+ * The same pull on material that resists being stretched. Firm, not rigid: at
+ * 100 the sibilants pushed the phonemes either side of them off their mark.
+ */
+const RESIST_PACE = 3;
 /** Weight that holds both ends in place. */
 const PIN = 1e7;
 

@@ -8,3 +8,6 @@ vendor/*.tgz
 
 # Built extension — published as a release asset, one home only.
 *.ablx
+
+# Python cache from tools/sing-takes.py
+__pycache__/

@@ -30,15 +30,11 @@ const TRUST = 0.5;
 /**
  * Moving-average half-width over the measured residuals, in map frames.
  *
- * Wider than it looks like it should be — 140 ms either side. The residual a
- * single frame measures is noisy, and the frames where it is noisiest are the
- * ones at the edge of a phrase, where there is least material to correlate and
- * where a wrong answer is most audible. Averaging over a syllable rather than
- * over a few frames lets the confident middle of a note carry the timing into
- * its own attack: measured, that alone takes a cold start from 1.9 ms of error
- * to 0.4, and stops the sibilant bench drifting 5 % long.
+ * About 90 ms either side, so a syllable's own edges decide its timing. The
+ * average is weighted by how much each patch had to say, so it takes little
+ * width to be stable.
  */
-const SMOOTH_FRAMES = 24;
+const SMOOTH_FRAMES = 16;
 
 /** Rectified, lightly averaged envelope at ENV_STEP resolution. */
 export function fineEnvelope(mono: Float32Array): Float32Array {
@@ -84,10 +80,19 @@ export function refineMap(
     if (guideAt - patch < 0 || guideAt + patch >= guideEnv.length) continue;
     if (dubAt - patch - search < 0 || dubAt + patch + search >= dubEnv.length) continue;
 
-    // Normalised cross-correlation of the two envelope patches, over lags.
+    // Correlation of the two envelope patches, over lags, each about its own
+    // mean. Without removing the mean any two held notes correlate almost
+    // perfectly at every lag, and the lag that wins is noise.
     let guideEnergy = 0;
-    for (let k = -patch; k <= patch; k++) guideEnergy += guideEnv[guideAt + k]! ** 2;
+    let guideMean = 0;
+    for (let k = -patch; k <= patch; k++) guideMean += guideEnv[guideAt + k]!;
+    guideMean /= 2 * patch + 1;
+    for (let k = -patch; k <= patch; k++) {
+      guideEnergy += (guideEnv[guideAt + k]! - guideMean) ** 2;
+    }
     if (guideEnergy <= 0) continue;
+    // How much the envelope moves here, which is how much it can say about time.
+    const variation = Math.min(1, guideEnergy / (2 * patch + 1) / (guideMean ** 2 + 1e-18));
 
     let best = -Infinity;
     let bestLag = 0;
@@ -95,12 +100,15 @@ export function refineMap(
     for (let lag = -search; lag <= search; lag++) {
       let dot = 0;
       let energy = 0;
+      let sum = 0;
       for (let k = -patch; k <= patch; k++) {
         const value = dubEnv[dubAt + lag + k]!;
-        dot += guideEnv[guideAt + k]! * value;
+        dot += (guideEnv[guideAt + k]! - guideMean) * value;
         energy += value * value;
+        sum += value;
       }
-      const score = dot / Math.sqrt(guideEnergy * energy + 1e-18);
+      energy -= (sum * sum) / (2 * patch + 1);
+      const score = dot / Math.sqrt(guideEnergy * Math.max(0, energy) + 1e-18);
       scores[lag + search] = score;
       if (score > best) {
         best = score;
@@ -127,7 +135,7 @@ export function refineMap(
     // The dub's material sits `lag` env-steps later than the map thought, so
     // the map should point that much further along.
     residual[i] = (lag * ENV_STEP) / HOP;
-    weight[i] = (best - TRUST) * anchor[i]!;
+    weight[i] = (best - TRUST) * anchor[i]! * variation;
   }
 
   // Smooth the trusted residuals and let quiet spans follow their neighbours;

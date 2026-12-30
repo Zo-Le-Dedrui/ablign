@@ -15,12 +15,27 @@
  */
 import { Fft, nextPowerOfTwo } from "./fft.js";
 
-/** Grain length at 44.1 kHz, ~46 ms — two periods of a low male voice. */
-const WINDOW_AT_44K = 2048;
+/**
+ * Grain length at 44.1 kHz, ~35 ms — two periods down to 57 Hz.
+ *
+ * The curve is only consulted once per half grain, so this is also how closely
+ * the result can follow it.
+ */
+const WINDOW_AT_44K = 1536;
 const REFERENCE_RATE = 44100;
 
 /** Pull toward the curve's own answer, as a fraction of the best possible score. */
 const CENTRE_BIAS = 0.15;
+
+/**
+ * Furthest a grain may slide from the curve, in seconds.
+ *
+ * Enough to find the matching phase of any voice down to 62 Hz, whose period is
+ * twice this, and no more: whatever a grain slides by is timing error the
+ * listener hears. It used to be half a grain, 23 ms, and on speech that alone
+ * put 2 to 3 ms between where the curve pointed and what was played.
+ */
+const SLIDE = 0.008;
 
 /** Normalised match below which the centre bias is dropped. See `bestOffset`. */
 const FREE_SEARCH_BELOW = 0.4;
@@ -170,7 +185,7 @@ export async function warpChannels(
   let window = Math.round((WINDOW_AT_44K * sampleRate) / REFERENCE_RATE);
   window += window % 2; // an even length keeps the 50 % hop exact
   const hop = window / 2;
-  const radius = hop;
+  const radius = Math.round(SLIDE * sampleRate);
 
   const hann = new Float64Array(window);
   for (let i = 0; i < window; i++) {

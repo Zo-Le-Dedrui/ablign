@@ -8,6 +8,7 @@
 import { toMono, type DecodedAudio } from "./audio/codec.js";
 import {
   extractAlignmentFeatures,
+  FEATURE_SIZE,
   FFT_SIZE,
   HOP,
   type FeatureTrack,
@@ -54,9 +55,9 @@ export const DEFAULT_SETTINGS: AlignSettings = {
   // anything that genuinely needs more says CLIPPED in the log.
   maxShiftMs: 200,
   smoothingMs: 60,
-  // Anything below 100 fights the matcher rather than guiding it: at 40 the
-  // limiter spends its budget flattening corrections the path had right, and
-  // measured lag against the guide goes from 1.7 ms to 14 ms.
+  // The full range the matcher can ask for. Lowering it is cheap on a take by
+  // the same singer (2.5 ms of error becomes 2.9 at 25) and expensive on one
+  // that is far out, which then cannot be fully corrected.
   maxStretchPercent: 100,
   gateDb: -55,
   // Off by default: it measurably costs accuracy where the features are
@@ -78,6 +79,8 @@ export interface AlignResult {
   peakShiftMs: number;
   /** Mean per-frame path cost, 0–2. Above ~0.5 the takes probably differ. */
   cost: number;
+  /** Output sample -> the double's sample it was asked to play; for the benches. */
+  inputAt: (outputSample: number) => number;
 }
 
 /**
@@ -201,22 +204,22 @@ export async function alignAgainst(
   }, coarsePath);
 
   // Audibility along the path: what the output plays at guide frame i is the
-  // dub's material at map[i], so that is the loudness that anchors the curve.
-  const anchor = new Float32Array(map.length);
+  // dub's material at map[i], so that is the loudness that counts.
+  const audible = new Float32Array(map.length);
   for (let i = 0; i < map.length; i++) {
     const at = Math.min(dubFeatures.frameCount - 1, Math.max(0, Math.round(map[i]!)));
-    anchor[i] = dubFeatures.loudness[at]!;
+    audible[i] = dubFeatures.loudness[at]!;
   }
 
   // The matcher's map is quantised to its own frames; the audio underneath is
   // not. Reading the leftover few-millisecond lag off fine envelopes and
   // bending the map by it is what closes the last visible smear at full
   // strength.
-  const refined = refineMap(map, guide.envelope, fineEnvelope(dubMono), anchor, sampleRate);
+  const refined = refineMap(map, guide.envelope, fineEnvelope(dubMono), audible, sampleRate);
 
   const curve = shapeWarpCurve(refined, {
     resist: sibilantRuns(dubFeatures, refined),
-    anchor,
+    evidence: pathEvidence(guide.features[0]!, dubFeatures, map, audible),
     strength: Math.min(1, Math.max(0, settings.strength / 100)),
     smoothingFrames: Math.max(
       0,
@@ -267,6 +270,7 @@ export async function alignAgainst(
     sampleRate,
     peakShiftMs: (peakShiftFrames(curve) * HOP * 1000) / sampleRate,
     cost,
+    inputAt,
   };
 }
 
@@ -274,6 +278,53 @@ export async function alignAgainst(
 const COARSE_FACTOR = 2;
 /** How much narrower the fine band is once a coarse pass has centred it. */
 const FINE_DIVISOR = 1;
+
+/** What a frame is worth where the sound is not changing at all. */
+const STEADY_EVIDENCE = 0.02;
+/** Frames either side over which change is measured, about 12 ms. */
+const CHANGE_SPAN = 2;
+
+/**
+ * How far to believe the map at each guide frame.
+ *
+ * Every frame of a held vowel matches every other, so the path through one is
+ * decided by noise: measured, it is within 3 ms at the attacks and 20 ms out in
+ * the middle of the same syllables. Trusting both equally let the middles pull
+ * the attacks off. A frame counts by how much the sound is changing there, in
+ * both takes at once.
+ */
+function pathEvidence(
+  guide: FeatureTrack,
+  dub: FeatureTrack,
+  map: Float32Array,
+  audible: Float32Array,
+): Float32Array {
+  const inGuide = change(guide);
+  const inDub = change(dub);
+  const out = new Float32Array(map.length);
+  for (let i = 0; i < map.length; i++) {
+    const at = Math.min(dub.frameCount - 1, Math.max(0, Math.round(map[i]!)));
+    const both = Math.sqrt(inGuide[i]! * inDub[at]!);
+    out[i] = audible[i]! * (STEADY_EVIDENCE + (1 - STEADY_EVIDENCE) * both);
+  }
+  return out;
+}
+
+/** How fast the spectral shape is moving, 0 to 1 against the take's own fastest. */
+function change(track: FeatureTrack): Float32Array {
+  const n = track.frameCount;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - CHANGE_SPAN) * FEATURE_SIZE;
+    const b = Math.min(n - 1, i + CHANGE_SPAN) * FEATURE_SIZE;
+    let dot = 0;
+    for (let k = 0; k < FEATURE_SIZE; k++) dot += track.data[a + k]! * track.data[b + k]!;
+    out[i] = Math.max(0, 1 - dot);
+  }
+  const top = Float32Array.from(out).sort()[Math.floor(0.95 * (n - 1))]! || 1;
+  for (let i = 0; i < n; i++) out[i] = Math.min(1, out[i]! / top);
+  return out;
+}
 
 /** Sibilance above which a frame counts as an s, ch or f. */
 const SIBILANT_AT = 0.45;

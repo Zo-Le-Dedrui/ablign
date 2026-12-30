@@ -13,8 +13,8 @@ Built on the Ableton Extensions SDK `1.0.0-beta.1`.
 1. Every selected track is rendered over the range with `renderPreFxAudio`. The guide is rendered and analysed **once**, however many doubles follow it.
 2. Each render is reduced to one feature vector every 5.8 ms — 24 mel bands describing spectral shape, plus a "quiet" axis so silences match silences instead of correlating noise against noise. Alongside it, a separate set of decaying onset strengths: shape says *what* is sounding and holds steady through a syllable, so it is poor at saying *when* anything changed, and a short syllable is almost entirely change. The two are summed as costs rather than blended into one vector, which matters — two sustained frames score zero on the onset term and let the shape term decide alone. After [Ewert, Müller and Grosche](https://www.researchgate.net/publication/224461222_High_resolution_audio_synchronization_using_chroma_onset_features), who build the same thing on chroma.
 3. Banded dynamic time warping finds the path between guide and double. The band is the **Max shift** setting, so the alignment cannot drift further than you allowed, and the cost stays linear in the length of the selection.
-4. The raw path is smoothed, scaled by **Strength**, slope-limited to **Max stretch**, and pinned at both ends so the result occupies exactly the range you selected.
-5. The map is then refined below the matcher's own resolution: fine envelopes of both takes, at sub-millisecond steps, are cross-correlated around each mapped position, and the few-millisecond residual they can still see bends the map before it is shaped. Envelopes rather than waveforms, because two performances share their energy contour but not their phase.
+4. The map is refined below the matcher's own resolution: fine envelopes of both takes, at sub-millisecond steps, are cross-correlated around each mapped position, and the few-millisecond residual they can still see bends the map before it is shaped. Envelopes rather than waveforms, because two performances share their energy contour but not their phase.
+5. The warp curve is then fitted through that map in one optimisation: as smooth as **Smoothing** asks, never beyond **Max stretch**, scaled by **Strength**, pinned at both ends so the result occupies exactly the range you selected. Each instant counts by how much the sound is changing there, so attacks and transitions set the timing and held vowels are bridged.
 6. WSOLA stretches the double along that curve and the result is imported as a new clip.
 
 ### Silence while it works
@@ -38,8 +38,8 @@ This is safe for the result: a track's mute sits downstream of its device chain,
 |---|---|---|
 | **Strength** | 100 % | How much of the measured correction to apply. 0 % is an exact bypass. |
 | **Max shift** | 200 ms | The furthest a double may be moved, and the first control to reach for when a syllable lands on the wrong word. Also the DTW band, so raising it costs time and memory. |
-| **Smoothing** | 60 ms | Averaging on the warp curve. The raw path jitters inside held vowels where many alignments cost nearly the same; too little smoothing is worse than too much (5 ms measures 17 ms of residual lag, 60 ms measures 1.7 ms). |
-| **Max stretch** | ±100 % | Local time-stretch limit. **This is the tightness control.** The matcher's own step pattern already caps the path slope at 2x, so 100 and above leave the limit inert; below that it only ever tightens. |
+| **Smoothing** | 60 ms | How strongly the warp curve resists bending. The raw path jitters inside held vowels where many alignments cost nearly the same. More of it stretches more gently, less follows the match more literally. |
+| **Max stretch** | ±100 % | Local time-stretch limit. The matcher's own step pattern already caps the path slope at 2x, so 100 and above leave the limit inert; below that it only ever tightens. Lower it if a take warbles. |
 | **Hold** | off | How strongly a take already in place resists being moved. Off is the most accurate reading when the takes give the matcher something to go on, and the most erratic when they do not. |
 | **Silence** | −55 dB | Level below which a frame counts as silence. |
 | **Put it** | Replace, original to a take lane | The aligned take lands on the track, and Live keeps the one it displaced on a take lane below. Also: a new audio track, or a new take lane. |
@@ -94,9 +94,22 @@ The rebuild carries the file, the position and the clip markers, but warp marker
 
 ### A note on Max stretch
 
-It shipped at ±40 % and that was the wrong call: it spent its budget flattening corrections the matcher had right, and the result sat about **14 ms** off the guide. At ±100 % the same material lands at **1.7 ms**. Lower it if a take warbles on a hard correction; that is the real trade, not tightness against safety.
+Lowering it used to be expensive, because a correction refused at one syllable was shared out over the whole take. The limit is now part of the fit, so what one syllable cannot absorb is made up right beside it: on synthesised speech by the same singer, ±25 % measures 2.9 ms of error against 2.5 at ±100 %, where it used to be 12.1 against 5.8. Lower it if a take warbles on a hard correction. A take that is a long way out still needs the room.
 
 ## Verified
+
+`tools/speech-check.ts` is the closest thing here to real singing that has a known right answer. It has [flite](http://www.festvox.org/flite/) say phrases in three voices modelled on real speakers, in word groups that each drift by their own amount, and scores the result at every phoneme boundary flite reports. Mean error as heard, after the stretch, on 16 takes of each kind using phrases nothing was tuned on:
+
+| Take | Unaligned | 1.2.0 | Now | Now, 95 % within |
+|---|---|---|---|---|
+| Same singer | 33.5 ms | 8.0 ms | **3.4 ms** | 8.6 ms |
+| Another singer | 87.0 ms | 34.1 ms | **19.4 ms** | 55.3 ms |
+| Words missing | 33.5 ms | 6.6 ms | **3.3 ms** | 8.6 ms |
+| Already tight | 6.4 ms | 4.8 ms | **2.6 ms** | 6.7 ms |
+| Noisy, far out | 60.1 ms | 10.1 ms | **3.2 ms** | 8.2 ms |
+
+It is synthetic speech, not singing, and part of the figure for another singer is the two voices disagreeing about where a phoneme starts. What it exposed is that the matcher was never the weak part: its path was already 2.6 ms out, and shaping it into a curve made that 8.7.
+
 
 `tools/quality.ts` measures what the stretch *sounds* like rather than where it lands: off-harmonic energy on a sustained vowel, spectral flatness of a stretched sibilant, and whether transients survive. Sustained vowels cost nothing measurable at any ratio tested, and 66 consonant bursts go in and 66 come out with their peaks within 1.5 %.
 
@@ -104,23 +117,23 @@ Sibilants were the one real artefact, and the cause was not obvious. Stretching 
 
 Sibilants are also left at their own length rather than stretched. Two takes of the same word hold the s differently, and matching them means stretching one — measured at +50 % on a double whose s is half the length of the guide's. A stretched s is where overlap-add sounds worst, and its duration is the least audible thing about it, so short runs of high-frequency energy are held at their own length and the vowels either side absorb the correction. The words still land in the same place; `tools/sibilant-check.ts` guards it.
 
-That costs a little accuracy on the synthetic bench — mean waveform lag goes from 1.9 ms to 3.6 ms — because its syllables are noisy along their whole length and so are partly protected. Real speech is sibilant for a much smaller share of its duration.
+That costs a little accuracy on the synthetic bench — mean waveform lag went from 1.9 ms to 3.6 ms when it was added — because its syllables are noisy along their whole length and so are partly protected. Real speech is sibilant for a much smaller share of its duration.
 
-A phrase that starts cold — silence, then a hit — lands its opening attack exactly rather than approximately. In the silence before it every offset matches every other, so the matcher's path there is arbitrary, and the curve used to approach the first attack through an average of that. It now ramps from zero through the leading and trailing quiet straight to the first audible frame: the silence is where a correction is free, since nothing plays there. Cold-start attacks measure 1.9 ms instead of 7.0 ms, and a uniformly early double is corrected fully instead of partially; `tools/attack-check.ts` guards both.
+A phrase that starts cold — silence, then a hit — lands its opening attack exactly rather than approximately. In the silence before it every offset matches every other, so the matcher's path there is arbitrary, and the curve used to approach the first attack through an average of that. The silence now carries no weight in the fit, so the curve ramps through it straight to the first audible frame: that is where a correction is free, since nothing plays there. Cold-start attacks measure 0.4 ms, and a uniformly early double is corrected fully instead of partially; `tools/attack-check.ts` guards both.
 
-Two optimisations were tried on the way to those numbers and rejected by measurement: halving the analysis hop, the obvious way to buy resolution, made the mean lag *worse* (3.5 ms to 5.1 at 1.6x the cost — a finer path has more tie-break jitter to smooth), and weighting the curve smoothing by audibility took it to 16 ms. The envelope refinement is what actually closed the gap, and it costs nothing measurable at runtime.
+Two optimisations were tried on the way to those numbers and rejected by measurement: halving the analysis hop, the obvious way to buy resolution, made the mean lag *worse* (3.5 ms to 5.1 at 1.6x the cost — a finer path has more tie-break jitter to smooth), and weighting the old moving average by audibility took it to 16 ms.
 
-`npm run check` runs seven suites. `tools/align-check.ts` synthesises a guide take of twelve syllables and doubles that drift in known ways, then measures where the syllables actually landed:
+`npm run check` runs every suite (`speech-check` skips itself unless `flite` is installed). `tools/align-check.ts` synthesises a guide take of twelve syllables and doubles that drift in known ways, then measures where the syllables actually landed:
 
 | Check | Result |
 |---|---|
-| Waveform lag, realistic double | 40.8 ms → **2.1 ms** mean, 5.8 ms worst — through sibilant protection |
+| Waveform lag, realistic double | 40.8 ms → **0.2 ms** mean, 1.5 ms worst — through sibilant protection |
 | Onset error, same take | 42 ms → **2 ms** (27.9x better) |
 | Self-alignment is a no-op | peak shift 0.0 ms, residual **−120 dB** |
 | Stereo channels stay locked | worst deviation 2.5e-7 |
-| Strength is proportional | 100 % lands 1.9 ms out, 50 % 19.7 ms, 0 % 40.8 ms |
+| Strength is proportional | 100 % lands 0.2 ms out, 50 % 19.7 ms, 0 % 40.8 ms |
 | Strength 0 bypasses | 42 ms → 42 ms |
-| Max stretch actually binds | harsh double: 31 ms at ±40 %, **9 ms** at ±150 % |
+| Max stretch actually binds | harsh double: 21 ms at ±40 %, **5 ms** at ±150 % |
 | Level preserved | peak 0.483 vs source 0.483 |
 
 The waveform-lag figure correlates envelopes rather than raw samples: the noisy syllables are *different* noise in the two takes, so their waveforms never correlate however well they are aligned, but their shapes do — and shape is what you line up by eye in the arrangement.
@@ -129,17 +142,17 @@ The waveform-lag figure correlates envelopes rather than raw samples: the noisy 
 
 `tools/dialog-check.ts` covers what TypeScript cannot see. The dialog is an inlined string reached over `postMessage`, so nothing type-checks across that boundary: it asserts every `getElementById` resolves, that the slider readouts pair up, that every field the dialog emits is one the command actually reads, and that a track named `</script>` cannot break out of the page. `tools/activate-check.ts` requires the built bundle against a stub host and asserts it registers.
 
-`npx tsx tools/tighten.ts` sweeps Smoothing against Max stretch on voice-like material — that is where the ±40 % problem showed up. `npx tsx tools/timing.ts` for runtime, around **22 ms per second of stereo audio** on the machine it was written on, scaling linearly:
+`npx tsx tools/tighten.ts` sweeps Smoothing against Max stretch on voice-like material. `npx tsx tools/timing.ts` for runtime, around **44 ms per second of stereo audio** on a cloud container where 1.2.0 takes 38, scaling linearly:
 
 ```
- 10s stereo:   236 ms, 60s: 1330 ms, 180s: 3721 ms
+ 10s stereo:   525 ms, 60s: 2661 ms, 180s: 7923 ms
 ```
 
 Live's own rendering usually costs more than the alignment does, and the guide is only rendered once per run. Everything runs under a cancellable progress dialog.
 
 ## Known limits
 
-- **Not calibrated on real voices.** Every number above comes from synthetic takes. The defaults are reasoned and measured, but measured against a signal generator — expect to move Smoothing and Max stretch on real material.
+- **Not calibrated on real voices.** Every number above comes from synthetic takes, unless it says otherwise. The defaults are reasoned and measured, but measured against a signal generator — expect to move Smoothing and Max stretch on real material.
 - **Arrangement only.** `renderPreFxAudio` takes beat positions on a track, so a Session slot has no range to render.
 - **No group tracks.** A group of audio tracks is an `AudioTrack` to the API, but Live refuses to render one, so groups are left out of the selection. Pick the tracks inside the group.
 - **WSOLA, not Élastique.** Held vowels stretched hard can warble. Lowering Max stretch is the lever, at the cost of tightness.

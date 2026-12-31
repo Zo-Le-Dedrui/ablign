@@ -38,15 +38,13 @@ import {
   type AlignResult,
   type AlignSettings,
 } from "./align.js";
-import { previewTrack, PREVIEW_FLOOR_DB } from "./preview.js";
+import { previewOf, PREVIEW_FLOOR_DB } from "./preview.js";
 
 const COMMAND = "ablign.align";
 
 /** Points of waveform per track, and for all tracks together. */
 const PREVIEW_COLUMNS = 3000;
 const PREVIEW_TOTAL = 60000;
-/** Longest the dialog waits for its waveforms, in milliseconds. */
-const PREVIEW_PATIENCE = 2500;
 
 /** Mean path cost above which two takes look like different material. */
 const MISMATCH_COST = 0.8;
@@ -207,69 +205,50 @@ const isSilent = (audio: DecodedAudio): boolean =>
     return true;
   });
 
-/** Renders a track over the selection and decodes whatever format Live wrote. */
-async function renderTrack(
+/**
+ * Renders each selected track once and remembers where Live put the file.
+ *
+ * The dialog needs every take before it opens and the alignment needs them
+ * after, and Live's rendering is the slowest part of a run. Only the path is
+ * kept: ten long stereo takes held decoded would be most of a gigabyte.
+ */
+function takeRenderer(
   context: Context,
-  track: AudioTrack<"1.0.0">,
+  playback: ReturnType<typeof silencer>,
   from: number,
   to: number,
 ) {
-  const rendered = await context.resources.renderPreFxAudio(track, from, to);
-  return decodeAudioFile(await fs.readFile(rendered));
-}
+  const files = new Map<bigint, string>();
 
-/** The dialog's waveforms, one per track; missing ones cost a picture, no more. */
-async function drawPreviews(
-  context: Context,
-  handles: Handle[],
-  from: number,
-  to: number,
-  tempo: number,
-): Promise<(string | null)[]> {
-  const waves: (string | null)[] = handles.map(() => null);
-  const columns = Math.min(PREVIEW_COLUMNS, Math.floor(PREVIEW_TOTAL / handles.length));
+  const render = async (handle: Handle): Promise<DecodedAudio> => {
+    const track = context.getObjectFromHandle(handle, AudioTrack);
+    const file = await context.resources.renderPreFxAudio(track, from, to);
+    const audio = decodeAudioFile(await fs.readFile(file));
+    files.set(handle.id, file);
+    return audio;
+  };
 
-  // Everything Live is asked for is read here, before the first await.
-  const jobs = handles.map((handle) => {
-    try {
-      return context
-        .getObjectFromHandle(handle, AudioTrack)
-        .arrangementClips.filter((clip) => clip.endTime > from && clip.startTime < to && !clip.muted)
-        .filter((clip): clip is AudioClip<"1.0.0"> => clip instanceof AudioClip)
-        .map((clip) => ({
-          filePath: clip.filePath,
-          startTime: clip.startTime,
-          endTime: clip.endTime,
-          startMarker: clip.startMarker,
-          endMarker: clip.endMarker,
-          warping: clip.warping,
-          ...(clip.warping
-            ? {
-                warpMarkers: clip.warpMarkers as unknown,
-                looping: clip.looping,
-                loopStart: clip.loopStart,
-                loopEnd: clip.loopEnd,
-              }
-            : {}),
-        }));
-    } catch (error) {
-      console.log(`[Ablign] no waveform: ${describeError(error)}`);
-      return [];
+  return async (handle: Handle): Promise<DecodedAudio> => {
+    const known = files.get(handle.id);
+    if (known) {
+      try {
+        return decodeAudioFile(await fs.readFile(known));
+      } catch {
+        // Live has cleared it away since; render it again.
+      }
     }
-  });
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.all(
-      jobs.map(async (clips, index) => {
-        waves[index] = (await previewTrack(clips, from, to, tempo, columns)) ?? null;
-      }),
-    ).catch((error: unknown) => console.log(`[Ablign] no waveform: ${describeError(error)}`)),
-    new Promise<void>((resolve) => (timer = setTimeout(resolve, PREVIEW_PATIENCE))),
-  ]);
-  clearTimeout(timer);
-  // A copy: whatever arrives late must not change a page already sent.
-  return [...waves];
+    // Safe to repeat: tracks created part-way through a run start unmuted.
+    playback.engage();
+    const audio = await render(handle);
+    // Muting is meant to be invisible to a pre-FX render. Digital silence
+    // coming back cannot be told apart from a genuinely empty stretch, so look
+    // once more with monitoring restored: only an answer carrying signal
+    // separates "the mute reached the render" from "there is nothing there".
+    if (!isSilent(audio) || playback.abandoned) return audio;
+    playback.abandon();
+    return render(handle);
+  };
 }
 
 /** Writes the aligned audio out and hands back its path inside the project. */
@@ -540,8 +519,39 @@ export function activate(activation: ActivationContext) {
     if (!song) return;
     const seconds = ((to - from) * 60) / song.tempo;
 
-    progress.stage = "opening the settings";
-    const waves = await drawPreviews(context, handles, from, to, song.tempo);
+    const playback = silencer(context);
+    const renderTake = takeRenderer(context, playback, from, to);
+    const columns = Math.min(PREVIEW_COLUMNS, Math.floor(PREVIEW_TOTAL / handles.length));
+    const waves: (string | null)[] = handles.map(() => null);
+    let cancelled = false;
+
+    progress.stage = "reading the takes";
+    await context.ui.withinProgressDialog(
+      "Ablign",
+      { progress: 0 },
+      async (update, abortSignal) => {
+        try {
+          for (const [index, handle] of handles.entries()) {
+            await update(
+              `Reading ${names[index]} (${index + 1}/${handles.length})`,
+              (100 * index) / handles.length,
+            );
+            try {
+              waves[index] = previewOf(await renderTake(handle), columns);
+            } catch (error) {
+              // A picture is all this costs. The run renders again, and says
+              // what is wrong if it still cannot.
+              console.log(`[Ablign] no waveform for ${names[index]}: ${describeError(error)}`);
+            }
+            if (abortSignal.aborted) break;
+          }
+        } finally {
+          cancelled = abortSignal.aborted;
+          playback.release();
+        }
+      },
+    );
+    if (cancelled) return;
 
     const answer = await showDialog(
       context,
@@ -611,24 +621,11 @@ export function activate(activation: ActivationContext) {
         // objects must never be cached across it.
         const guideTrack = context.getObjectFromHandle(handles[guideIndex]!, AudioTrack);
         const guideName = guideTrack.name;
-        const playback = silencer(context);
 
         try {
-          playback.engage();
-
           progress.stage = `rendering the guide, ${guideName}`;
-          await update(`Rendering ${guideName}`, 1);
-          let guideAudio = await renderTrack(context, guideTrack, from, to);
-
-          // Muting is meant to be invisible to a pre-FX render. Digital silence
-          // coming back cannot be told apart from a genuinely empty stretch, so
-          // look once more with monitoring restored: only an answer carrying
-          // signal separates "the mute reached the render" from "there is
-          // nothing there".
-          if (isSilent(guideAudio) && !playback.abandoned) {
-            playback.abandon();
-            guideAudio = await renderTrack(context, guideTrack, from, to);
-          }
+          await update(`Reading ${guideName}`, 1);
+          const guideAudio = await renderTake(handles[guideIndex]!);
           if (abortSignal.aborted) return;
 
           // The guide is the same for every double, so its features are worth
@@ -645,15 +642,8 @@ export function activate(activation: ActivationContext) {
             const base = 3 + position * share;
 
             progress.stage = `rendering ${dubName}`;
-            await update(`Rendering ${dubName}${counter}`, base);
-            // Placing the previous result may have added a track; it starts
-            // unmuted and would be heard during this render.
-            playback.engage();
-            let dubAudio = await renderTrack(context, dubTrack, from, to);
-            if (isSilent(dubAudio) && !playback.abandoned) {
-              playback.abandon();
-              dubAudio = await renderTrack(context, dubTrack, from, to);
-            }
+            await update(`Reading ${dubName}${counter}`, base);
+            const dubAudio = await renderTake(handles[index]!);
             if (abortSignal.aborted) return;
 
             // Still silent with monitoring restored: there is genuinely nothing

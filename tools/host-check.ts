@@ -55,11 +55,15 @@ function take(name: string, late: number): string {
 interface Clip { name: string; startTime: number; duration: number; filePath: string }
 interface Track { name: string; mute: boolean; clips: Clip[]; lanes: Clip[][] }
 const files = [take("lead.wav", 0), take("double.wav", LATE)];
+// Live keeps the project's samples out of an extension's reach. 1.5.0 read them
+// anyway, which worked here and nowhere else, so here they do not exist at all.
+const samples = ["lead", "double"].map((name) => path.join(folder, "off-limits", `${name}.wav`));
+let renders = 0;
 const tracks: Track[] = ["Lead", "Double"].map((name, i) => ({
   name,
   mute: false,
   lanes: [],
-  clips: [{ name, startTime: 0, duration: beats, filePath: files[i]! }],
+  clips: [{ name, startTime: 0, duration: beats, filePath: samples[i]! }],
 }));
 
 type Handle = { id: bigint };
@@ -89,6 +93,7 @@ const module = (known: Record<string, unknown>): unknown =>
 const problems: string[] = [];
 const messages: string[] = [];
 let pictures = 0;
+let answered = false;
 let command: ((selection: unknown) => void) | undefined;
 let finish: () => void;
 const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -112,6 +117,7 @@ const host = {
         done('{"apply":false}');
         finish();
       } else {
+        answered = true;
         const waves = /"waves":\[([^\]]*)\]/.exec(page)?.[1] ?? "";
         pictures = waves.split(",").filter((w) => w.length > 1000 && /[^"A]/.test(w)).length;
         const preset = material !== "voice" ? { maxShiftMs: 80, holdPercent: 50 } : {};
@@ -124,14 +130,15 @@ const host = {
         update: (_: unknown, done: () => void) => done(),
         close: (done: () => void) => {
           done();
-          setTimeout(finish, 50);
+          // The first progress dialog only reads the takes.
+          if (answered) setTimeout(finish, 50);
         },
       }),
   }),
   environment: module({ tempDirectory: folder, storageDirectory: folder, language: "EN" }),
   resources: module({
     renderPreFxAudio: (h: Handle, _: unknown, done: (f: string) => void) =>
-      done(of<Track>(h).clips[0]!.filePath),
+      (renders++, done(files[tracks.indexOf(of<Track>(h))]!)),
     importIntoProject: (file: string, done: (f: string) => void) => {
       const to = path.join(folder, "imported.wav");
       fs.copyFileSync(file, to);
@@ -200,11 +207,12 @@ console.log();
 check("nothing was reported as wrong", messages.length === 0, messages.join("; ") || "no message");
 check("only known host calls", unexpected.size === 0, [...unexpected].join(", ") || "none missing");
 check("both takes are drawn", pictures === 2, `${pictures} waveform(s) in the dialog`);
+check("each take is rendered once", renders === 2, `${renders} render(s) for two takes`);
 check("mutes are given back", tracks.every((t) => !t.mute), "both tracks audible");
 const placed = tracks[1]!.clips[0];
 check("the take is placed", placed?.name === "Double (Ablign)", placed?.name ?? "no clip");
 check("the original is kept", tracks[1]!.lanes[0]?.[0]?.name === "Double", "on a take lane");
-check("the lead is untouched", tracks[0]!.clips[0]!.filePath === files[0], tracks[0]!.clips[0]!.name);
+check("the lead is untouched", tracks[0]!.clips[0]!.filePath === samples[0], tracks[0]!.clips[0]!.name);
 
 if (placed) {
   const starts = (file: string): number[] => {

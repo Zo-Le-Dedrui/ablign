@@ -22,7 +22,7 @@ const ascii = (view: DataView, offset: number): string =>
   );
 
 /** Interleaved integer/float PCM → per-channel Float32Array. */
-export function deinterleave(
+function deinterleave(
   view: DataView,
   dataOffset: number,
   dataLength: number,
@@ -119,7 +119,7 @@ function decodeWav(view: DataView): DecodedAudio {
 }
 
 /** AIFF stores the sample rate as an 80-bit IEEE 754 extended float. */
-export function readExtendedFloat(view: DataView, offset: number): number {
+function readExtendedFloat(view: DataView, offset: number): number {
   const exponent = view.getUint16(offset);
   const hi = view.getUint32(offset + 2);
   const lo = view.getUint32(offset + 6);

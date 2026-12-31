@@ -49,7 +49,7 @@ This is safe for the result: a track's mute sits downstream of its device chain,
 
 The dialog shows every take over the selection, with the guide's outline drawn over each one, so an early or late take shows as a gap. Point at any control and the bottom of the window says what it does. Zoom with the buttons or Ctrl/Cmd and the wheel, drag a waveform to move along it, double-click a setting to put it back.
 
-The waveforms are read from the clips' own files, because rendering them would play them out loud. WAV and AIFF are drawn; another format, such as mp3, gets a lane without a picture and aligns just the same. The picture ignores clip gain and fades.
+The waveforms come from Live's own render of each take, so clip gain, warping and fades are in the picture. That is why Ablign reads the takes before the window opens. The same renders are used for the alignment, so nothing is rendered twice.
 
 ### Voice, Instrument and Drums
 
@@ -184,7 +184,7 @@ The waveform-lag figure correlates envelopes rather than raw samples: the noisy 
 
 `tools/safety-check.ts` reads the source for the one mistake that kills Live silently — any write reaching through `song.mainTrack` — and checks the mutes are paired with a restore in a `finally`. It is verified by breaking it on purpose: adding `song.mainTrack.mute = true` makes it fail.
 
-`tools/dialog-check.ts` covers what TypeScript cannot see. The dialog is an inlined string reached over `postMessage`, so nothing type-checks across that boundary: it asserts every `getElementById` resolves, that the slider readouts pair up, that every field the dialog emits is one the command actually reads, and that a track named `</script>` cannot break out of the page. `tools/preview-check.ts` puts a click in a file and checks that the dialog draws it at the right beat, for warped, unwarped and looped clips. `tools/activate-check.ts` requires the built bundle against a stub host and asserts it registers, and `tools/host-check.ts` goes on to run it: two tracks in, dialog answered, aligned clip placed, original kept, mutes given back.
+`tools/dialog-check.ts` covers what TypeScript cannot see. The dialog is an inlined string reached over `postMessage`, so nothing type-checks across that boundary: it asserts every `getElementById` resolves, that the slider readouts pair up, that every field the dialog emits is one the command actually reads, and that a track named `</script>` cannot break out of the page. `tools/preview-check.ts` puts a click in a take and checks that the dialog draws it at the right time and level. `tools/activate-check.ts` requires the built bundle against a stub host and asserts it registers, and `tools/host-check.ts` goes on to run it: two tracks in, dialog answered, aligned clip placed, original kept, mutes given back.
 
 `npx tsx tools/tighten.ts` sweeps Smoothing against Max stretch on voice-like material. `npx tsx tools/timing.ts` for runtime, around **46 ms per second of stereo audio** on a cloud container where 1.2.0 takes 38, scaling linearly:
 

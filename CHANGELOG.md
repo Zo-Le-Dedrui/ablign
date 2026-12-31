@@ -2,12 +2,6 @@
 
 The latest `.ablx` is on the [releases page](https://github.com/Zo-Le-Dedrui/ablign/releases), with the notes for 1.2.0 and earlier.
 
-## 1.5.1: the waveforms show up
-
-- **Fixed: every take said "No preview for this file".** Live does not let extensions read a project's recordings directly, so Ablign now draws the takes from Live's own render.
-- The takes are read before the window opens, and the alignment uses the same renders, so nothing is rendered twice.
-- Clip gain, warping and fades now show in the picture, and mp3 clips are drawn too.
-
 ## 1.5.0: a new window, and drums
 
 - **See what is out of time.** Every take is drawn with the guide's outline in gold on top. Where they part ways, the take is early or late.

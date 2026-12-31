@@ -55,8 +55,8 @@ function take(name: string, late: number): string {
 interface Clip { name: string; startTime: number; duration: number; filePath: string }
 interface Track { name: string; mute: boolean; clips: Clip[]; lanes: Clip[][] }
 const files = [take("lead.wav", 0), take("double.wav", LATE)];
-// Live keeps the project's samples out of an extension's reach. 1.5.0 read them
-// anyway, which worked here and nowhere else, so here they do not exist at all.
+// Live keeps the project's samples out of an extension's reach, so
+// here they do not exist at all.
 const samples = ["lead", "double"].map((name) => path.join(folder, "off-limits", `${name}.wav`));
 let renders = 0;
 const tracks: Track[] = ["Lead", "Double"].map((name, i) => ({

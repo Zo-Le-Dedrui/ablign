@@ -2,8 +2,8 @@
  * The waveforms in the dialog.
  *
  * Drawn from Live's own render of each track. Reading the clips' files would
- * need no render at all, and 1.5.0 did that, but Live runs extensions without
- * access to the project's samples, so every lane came up empty. The render is
+ * need no render at all, but Live runs extensions without access to the
+ * project's samples, so every lane would come up empty. The render is
  * kept and used again for the alignment, so nothing is rendered twice.
  */
 import type { DecodedAudio } from "./audio/codec.js";

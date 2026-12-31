@@ -18,10 +18,11 @@ import { alignFeatureTracks, coarsen } from "./audio/dtw.js";
 import { peakShiftFrames, shapeWarpCurve } from "./audio/curve.js";
 import { adaptVoice } from "./audio/adapt.js";
 import { fineEnvelope, refineMap } from "./audio/refine.js";
+import { findHits, followHits } from "./audio/hits.js";
 import { warpChannels } from "./audio/wsola.js";
 
 /** What is being doubled. The two line up by different things. */
-export type Material = "voice" | "instrument";
+export type Material = "voice" | "instrument" | "drums";
 
 export interface AlignSettings {
   /** Decides what the timing is read from; see `attackEvidence`. */
@@ -91,6 +92,16 @@ export const INSTRUMENT_SETTINGS: AlignSettings = {
   holdPercent: 50,
 };
 
+/** Same reasons as a riff, and hits closer together still. */
+export const DRUM_SETTINGS: AlignSettings = { ...INSTRUMENT_SETTINGS, material: "drums" };
+
+/** Where the dialog starts for each kind of take. */
+export const PRESETS: Record<Material, AlignSettings> = {
+  voice: DEFAULT_SETTINGS,
+  instrument: INSTRUMENT_SETTINGS,
+  drums: DRUM_SETTINGS,
+};
+
 export interface AlignHooks {
   onStage?: (text: string, fraction: number) => Promise<void>;
   shouldAbort?: () => boolean;
@@ -115,6 +126,8 @@ export interface PreparedGuide {
   features: FeatureTrack[];
   /** Fine envelope of the lead, for sub-frame refinement of the map. */
   envelope: Float32Array;
+  /** Where the drums strike, in samples. Empty for anything else. */
+  hits: number[];
   length: number;
   sampleRate: number;
 }
@@ -127,6 +140,7 @@ export function prepareGuide(guide: DecodedAudio, settings: AlignSettings): Prep
   return {
     features: [extractAlignmentFeatures(mono, guide.sampleRate, settings.gateDb)],
     envelope: fineEnvelope(mono),
+    hits: settings.material === "drums" ? findHits(mono, guide.sampleRate) : [],
     length: guide.length,
     sampleRate: guide.sampleRate,
   };
@@ -168,6 +182,8 @@ export function chainReference(
 export interface Match {
   /** Output sample -> the double's sample to play there. */
   inputAt: (outputSample: number) => number;
+  /** Where the double is copied as it is instead of being fitted; drums only. */
+  locked?: (outputSample: number) => boolean;
   peakShiftMs: number;
   cost: number;
 }
@@ -182,7 +198,7 @@ export async function matchAgainst(
     throw new Error("The two renders have different sample rates.");
   }
   const sampleRate = guide.sampleRate;
-  const instrument = settings.material === "instrument";
+  const instrument = settings.material !== "voice";
   if (dub.length < FFT_SIZE * 4) {
     throw new Error("Selection is too short to align — use at least half a second.");
   }
@@ -266,6 +282,9 @@ export async function matchAgainst(
   // strength.
   const refined = refineMap(map, guide.envelope, fineEnvelope(dubMono), audible, sampleRate);
 
+  const drums = settings.material === "drums";
+  const strength = Math.min(1, Math.max(0, settings.strength / 100));
+  const maxRatio = 1 + Math.max(1, settings.maxStretchPercent) / 100;
   const curve = shapeWarpCurve(refined, {
     ...(instrument
       ? { evidence: attackEvidence(guide.features[0]!, dubFeatures, map), straight: true }
@@ -273,12 +292,13 @@ export async function matchAgainst(
           resist: sibilantRuns(dubFeatures, refined),
           evidence: pathEvidence(guide.features[0]!, dubFeatures, map, audible),
         }),
-    strength: Math.min(1, Math.max(0, settings.strength / 100)),
+    // For drums the strength is applied to the hits themselves, below.
+    strength: drums ? 1 : strength,
     smoothingFrames: Math.max(
       0,
       Math.round((settings.smoothingMs / 1000) * sampleRate / HOP / 2),
     ),
-    maxRatio: 1 + Math.max(1, settings.maxStretchPercent) / 100,
+    maxRatio,
   });
 
   // Feature frame k is centred half an analysis window in, on both sides, so
@@ -308,6 +328,18 @@ export async function matchAgainst(
     return frame * HOP + centre;
   };
 
+  if (drums) {
+    const followed = followHits(guide.hits, findHits(dubMono, sampleRate), inputAt, {
+      sampleRate,
+      strength,
+      maxRatio,
+    });
+    if (followed) {
+      const { peakShift, ...rest } = followed;
+      return { ...rest, peakShiftMs: (peakShift * 1000) / sampleRate, cost };
+    }
+  }
+
   return {
     inputAt,
     peakShiftMs: (peakShiftFrames(curve) * HOP * 1000) / sampleRate,
@@ -327,6 +359,7 @@ export async function alignAgainst(
   const channels = await warpChannels(dub.channels, toMono(dub), {
     sampleRate: guide.sampleRate,
     inputAt: match.inputAt,
+    ...(match.locked ? { locked: match.locked } : {}),
     outputLength: guide.length,
     onProgress: (fraction) =>
       hooks.onStage?.("Stretching", 0.5 + fraction * 0.5) ?? Promise.resolve(),

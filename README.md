@@ -36,7 +36,7 @@ This is safe for the result: a track's mute sits downstream of its device chain,
 
 | Control | Default | What it does |
 |---|---|---|
-| **Type** | Voice | **Voice** or **Instrument** (guitar, bass, keys). See below. |
+| **Type** | Voice | **Voice**, **Instrument** (guitar, bass, keys) or **Drums**. See below. |
 | **Strength** | 100 % | How much of the measured correction to apply. 0 % is an exact bypass. |
 | **Max shift** | 200 ms | The furthest a double may be moved, and the first control to reach for when a syllable lands on the wrong word. Also the DTW band, so raising it costs time and memory. |
 | **Smoothing** | 60 ms | How strongly the warp curve resists bending. The raw path jitters inside held vowels where many alignments cost nearly the same. More of it stretches more gently, less follows the match more literally. |
@@ -45,9 +45,13 @@ This is safe for the result: a track's mute sits downstream of its device chain,
 | **Silence** | −55 dB | Level below which a frame counts as silence. |
 | **Put it** | Replace, original to a take lane | The aligned take lands on the track, and Live keeps the one it displaced on a take lane below. Also: a new audio track, or a new take lane. |
 
-Every control has a **?** next to it in the dialog that says what it does and which way to move it.
+![The Ablign dialog: the guide in gold on top, the take to align in blue with the guide's outline drawn over it](docs/dialog.png)
 
-### Voice and Instrument
+The dialog shows every take over the selection, with the guide's outline drawn over each one, so an early or late take shows as a gap. Point at any control and the bottom of the window says what it does. Zoom with the buttons or Ctrl/Cmd and the wheel, drag a waveform to move along it, double-click a setting to put it back.
+
+The waveforms are read from the clips' own files, because rendering them would play them out loud. WAV and AIFF are drawn; another format, such as mp3, gets a lane without a picture and aligns just the same. The picture ignores clip gain and fades.
+
+### Voice, Instrument and Drums
 
 A doubled guitar lines up by different things. In Instrument mode only the moments where both takes strike a note set the timing, the curve runs straight between them so a ringing chord is not stretched for nothing, and nothing is protected as a sibilant. Switching also sets Max shift to 80 ms and Hold to 50: a riff repeats, so with a voice's 200 ms of room the matcher can slip a whole note on a fast part. Keep Max shift below the gap between two notes.
 
@@ -61,7 +65,19 @@ A doubled guitar lines up by different things. In Instrument mode only the momen
 | Fast sixteenths, distorted | 19.3 ms | 25.9 ms | **6.0 ms** |
 | Bass | 16.4 ms | 6.0 ms | **3.8 ms** |
 
-Halfway between two attacks the curve strays 1 to 6 ms from a straight line, against 18 to 33 in Voice mode. It has not been tried on recorded guitars yet, and drums are not what it was made for.
+Halfway between two attacks the curve strays 1 to 6 ms from a straight line, against 18 to 33 in Voice mode. It has not been tried on recorded guitars yet.
+
+Drums mode does not stretch hits at all. It finds each one to the millisecond in both takes, pairs them, and copies each across untouched at its new place; only the tail between two hits is stretched to make up the difference. `tools/drum-takes.py` synthesises two performances of a part, each on its own kit. Same measure, 12 takes of each, on parts nothing was tuned on:
+
+| Part | Unaligned | Voice mode | Drums mode |
+|---|---|---|---|
+| Rock beat | 16.9 ms | 4.8 ms | **1.4 ms** |
+| Sixteenth hats | 14.2 ms | 7.8 ms | **2.3 ms** |
+| Fills | 15.2 ms | 6.0 ms | **1.6 ms** |
+| Half time | 18.2 ms | 5.7 ms | **1.4 ms** |
+| Percussion loop | 14.8 ms | 6.8 ms | **1.8 ms** |
+
+It is for a second performance or a layered loop. Do not use it between the microphones of one kit: they belong together, and moving one against the others breaks their phase. It has not been tried on recorded drums yet.
 
 ### When the double does not sing every word
 
@@ -168,7 +184,7 @@ The waveform-lag figure correlates envelopes rather than raw samples: the noisy 
 
 `tools/safety-check.ts` reads the source for the one mistake that kills Live silently — any write reaching through `song.mainTrack` — and checks the mutes are paired with a restore in a `finally`. It is verified by breaking it on purpose: adding `song.mainTrack.mute = true` makes it fail.
 
-`tools/dialog-check.ts` covers what TypeScript cannot see. The dialog is an inlined string reached over `postMessage`, so nothing type-checks across that boundary: it asserts every `getElementById` resolves, that the slider readouts pair up, that every field the dialog emits is one the command actually reads, and that a track named `</script>` cannot break out of the page. `tools/activate-check.ts` requires the built bundle against a stub host and asserts it registers, and `tools/host-check.ts` goes on to run it: two tracks in, dialog answered, aligned clip placed, original kept, mutes given back.
+`tools/dialog-check.ts` covers what TypeScript cannot see. The dialog is an inlined string reached over `postMessage`, so nothing type-checks across that boundary: it asserts every `getElementById` resolves, that the slider readouts pair up, that every field the dialog emits is one the command actually reads, and that a track named `</script>` cannot break out of the page. `tools/preview-check.ts` puts a click in a file and checks that the dialog draws it at the right beat, for warped, unwarped and looped clips. `tools/activate-check.ts` requires the built bundle against a stub host and asserts it registers, and `tools/host-check.ts` goes on to run it: two tracks in, dialog answered, aligned clip placed, original kept, mutes given back.
 
 `npx tsx tools/tighten.ts` sweeps Smoothing against Max stretch on voice-like material. `npx tsx tools/timing.ts` for runtime, around **46 ms per second of stereo audio** on a cloud container where 1.2.0 takes 38, scaling linearly:
 

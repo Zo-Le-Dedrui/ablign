@@ -5,643 +5,389 @@
     <title>Ablign</title>
     <style>
       :root {
-        --ui-bg: hsl(0, 0%, 21%);
-        --panel-bg: hsl(0, 0%, 19%);
-        --control-bg: hsl(0, 0%, 16%);
-        --input-bg: hsl(0, 0%, 12%);
-        --text-primary: hsl(0, 0%, 78%);
-        --text-secondary: hsl(0, 0%, 48%);
-        --text-faint: hsl(0, 0%, 38%);
-        --border: hsl(0, 0%, 7%);
-        --hairline: hsl(0, 0%, 26%);
-        --accent: hsl(203, 89%, 66%);
-        --accent-strong: hsl(203, 89%, 73%);
-        --accent-dim: hsl(203, 48%, 40%);
-        --accent-glow: hsla(203, 89%, 66%, 0.35);
-        --on-accent: hsl(206, 45%, 10%);
-        --sink: inset 0 1px 2px hsla(0, 0%, 0%, 0.55);
+        color-scheme: dark;
+        --ground: #1e2126;
+        --well: #16181c;
+        --panel: #282c33;
+        --raised: #353a43;
+        --line: #3e444e;
+        --text: #e3e6ea;
+        --muted: #a0a7b2;
+        /* Two roles, two colours, everywhere: what stays put and what moves. */
+        --guide: #f0b64a;
+        --double: #5fc6d6;
+        --on-colour: #14171b;
       }
 
-      * {
-        box-sizing: border-box;
-      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
 
-      html,
-      body {
-        height: 100%;
-      }
+      html, body { height: 100%; }
 
       body {
         display: flex;
         flex-direction: column;
         margin: 0;
-        padding: 0;
-        background-color: var(--ui-bg);
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M0 0h1v1H0z' fill='%23fff' fill-opacity='.022'/%3E%3Cpath d='M2 2h1v1H2z' fill='%23000' fill-opacity='.05'/%3E%3C/svg%3E");
-        color: var(--text-primary);
-        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-        font-size: 11px;
-        line-height: 1.45;
+        overflow: hidden;
+        background: var(--ground);
+        color: var(--text);
+        font: 12px/1.45 "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+        font-variant-numeric: tabular-nums;
         -webkit-font-smoothing: antialiased;
         user-select: none;
+        -webkit-user-select: none;
       }
+
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      :focus { outline: none; }
+      :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
       header {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        align-items: baseline;
-        gap: 9px;
-        padding: 11px 14px 10px;
-        border-bottom: 1px solid var(--border);
-        background: linear-gradient(hsl(0, 0%, 22%), hsl(0, 0%, 18%));
-        box-shadow: 0 2px 7px hsla(0, 0%, 0%, 0.42), inset 0 1px 0 hsla(0, 0%, 100%, 0.05);
-      }
-
-      header h1 {
-        margin: 0;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.4px;
-      }
-
-      header span {
-        color: var(--text-faint);
-        font-variant-numeric: tabular-nums;
-      }
-
-      main {
-        flex: 1;
-        overflow-y: auto;
-        padding: 4px 14px 6px;
-      }
-
-      main::-webkit-scrollbar {
-        width: 9px;
-      }
-
-      main::-webkit-scrollbar-thumb {
-        background: hsl(0, 0%, 30%);
-        border: 2px solid var(--ui-bg);
-        border-radius: 5px;
-      }
-
-      main::-webkit-scrollbar-thumb:hover {
-        background: hsl(0, 0%, 38%);
-      }
-
-      section {
-        padding: 11px 0 4px;
-      }
-
-      section + section {
-        border-top: 1px solid var(--hairline);
-      }
-
-      h2 {
-        margin: 0 0 9px;
-        color: var(--text-faint);
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.7px;
-        text-transform: uppercase;
-      }
-
-      .field {
+        flex: none;
         display: grid;
-        grid-template-columns: 104px 1fr 50px;
+        grid-template-columns: 1fr auto 1fr;
         align-items: center;
-        gap: 10px;
-        min-height: 22px;
-        padding: 1px 4px;
-        margin: 0 -4px;
-        border-radius: 3px;
-        transition: background 120ms ease;
+        gap: 16px;
+        height: 48px;
+        padding: 0 16px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--well);
       }
 
-      .field:hover {
-        background: hsl(0, 0%, 23%);
-      }
+      .brand { display: flex; align-items: center; gap: 9px; }
+      .brand svg { display: block; }
+      h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
 
-      .field.wide {
-        grid-template-columns: 104px 1fr;
-      }
-
-      .field.top {
-        align-items: start;
-      }
-
-      .field.top .name {
-        padding-top: 4px;
-      }
-
-      .name {
+      .types {
         display: flex;
-        align-items: center;
-        gap: 5px;
-        color: var(--text-secondary);
+        padding: 3px;
+        background: var(--well);
+        border-radius: 7px;
       }
-
-      .field:hover .name {
-        color: var(--text-primary);
-      }
-
-      .help {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 13px;
-        height: 13px;
-        padding: 0;
-        background: transparent;
-        color: var(--text-faint);
-        border: 1px solid var(--text-faint);
-        border-radius: 50%;
-        font: inherit;
-        font-size: 9px;
-        line-height: 1;
-        cursor: pointer;
-        transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
-      }
-
-      .help:hover {
-        color: var(--accent);
-        border-color: var(--accent);
-      }
-
-      .help.on {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--on-accent);
-      }
-
-      .explain {
-        max-height: 0;
-        margin: 0 -4px;
-        opacity: 0;
-        overflow: hidden;
-        transition: max-height 200ms ease, opacity 160ms ease, margin 200ms ease;
-      }
-
-      .explain.open {
-        max-height: 220px;
-        margin: 2px -4px 6px;
-        opacity: 1;
-      }
-
-      .explain p {
-        margin: 0;
-        padding: 7px 9px;
-        color: var(--text-secondary);
-        background: var(--input-bg);
-        border-left: 2px solid var(--accent-dim);
-        border-radius: 0 3px 3px 0;
-      }
-
-      output {
-        text-align: right;
-        color: var(--text-primary);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .select {
-        position: relative;
+      .types label { position: relative; cursor: pointer; }
+      .types input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+      .types span {
         display: block;
+        padding: 4px 16px;
+        border-radius: 5px;
+        color: var(--muted);
+      }
+      .types label:hover span { color: var(--text); }
+      .types input:checked + span { background: var(--raised); color: var(--text); font-weight: 600; }
+      .types input:focus-visible + span { outline: 2px solid var(--text); }
+
+      .view { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--muted); }
+      #subtitle { margin-right: 8px; }
+      .view button {
+        min-width: 26px;
+        height: 24px;
+        padding: 0 7px;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        color: var(--text);
+      }
+      .view button:hover { background: var(--raised); }
+
+      #workspace { flex: 1; display: flex; min-height: 0; }
+
+      /* ---- the takes ---- */
+      #timeline {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        background: var(--well);
+      }
+      #ruler { flex: none; display: block; width: 100%; height: 24px; }
+      #lanes { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+
+      .lane {
+        flex: 1 0 74px;
+        max-height: 230px;
+        display: flex;
+        border-top: 1px solid var(--ground);
+        background: var(--well);
+      }
+      .lane.guide { order: -1; position: sticky; top: 0; z-index: 1; border-bottom: 2px solid var(--ground); }
+      .lane .head {
+        flex: none;
+        width: 152px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 12px;
+        background: var(--panel);
+        border-left: 4px solid var(--line);
+      }
+      .lane.guide .head { border-left-color: var(--guide); }
+      .lane.on .head { border-left-color: var(--double); }
+      .lane .title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
+        font-weight: 600;
+      }
+      .lane.off .title { color: var(--muted); font-weight: 400; }
+      .roles { display: flex; gap: 14px; color: var(--muted); }
+      .roles label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+      .roles label:hover { color: var(--text); }
+      .roles input { width: 13px; height: 13px; margin: 0; cursor: pointer; }
+      .roles input[type="radio"] { accent-color: var(--guide); }
+      .roles input[type="checkbox"] { accent-color: var(--double); }
+      .lane.guide .roles label + label { visibility: hidden; }
+      /* Out of the flow, or the canvas's own size would hold its lane open. */
+      .lane .wave { flex: 1; position: relative; min-width: 0; }
+      .lane canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+      .lane canvas:active { cursor: grabbing; }
+
+      .legend { flex: none; display: flex; gap: 18px; padding: 7px 16px; color: var(--muted); border-top: 1px solid var(--ground); }
+      .legend span { display: flex; align-items: center; gap: 6px; }
+      .legend i { width: 14px; height: 8px; border-radius: 2px; background: var(--double); }
+      .legend i.outline { background: none; border: 1.5px solid var(--guide); }
+      .legend i.quiet { background: #4a515c; }
+
+      /* ---- the settings ---- */
+      #controls {
+        flex: none;
+        width: 268px;
+        overflow-y: auto;
+        padding: 10px 16px 12px;
+        background: var(--panel);
+        border-left: 1px solid var(--well);
       }
 
+      .dial { display: grid; justify-items: center; padding-bottom: 6px; }
+      .dial > label { font-weight: 600; }
+      .knob { position: relative; width: 112px; height: 98px; cursor: ns-resize; touch-action: none; }
+      .knob svg { display: block; }
+      .knob input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+      .knob:focus-within { border-radius: 10px; }
+      .knob:has(input:focus-visible) { outline: 2px solid var(--text); }
+      .knob output { position: absolute; left: 0; right: 0; top: 43px; text-align: center; font-size: 19px; font-weight: 600; line-height: 1; }
+      .ends { display: flex; justify-content: space-between; width: 132px; margin-top: -13px; color: var(--muted); pointer-events: none; }
+
+      .field { padding: 3px 0 2px; }
+      .field .row { display: flex; justify-content: space-between; color: var(--muted); }
+      .field output { color: var(--text); }
+      .field:hover .row label { color: var(--text); }
+      .field.idle { opacity: 0.4; }
+
+      input[type="range"].slider {
+        display: block;
+        width: 100%;
+        height: 16px;
+        margin: 0;
+        background: transparent;
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+      }
+      .slider::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(to right, var(--double) 0 var(--fill, 0%), var(--well) var(--fill, 0%) 100%);
+      }
+      .slider::-webkit-slider-thumb {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 8px;
+        height: 14px;
+        margin-top: -5px;
+        border-radius: 2px;
+        background: var(--text);
+      }
+      .slider:active::-webkit-slider-thumb { background: #fff; }
+
+      .output { margin-top: 9px; padding-top: 10px; border-top: 1px solid var(--line); }
+      .output > label:first-child { color: var(--muted); }
+      .select { position: relative; display: block; margin: 3px 0 9px; }
       .select::after {
         content: "";
         position: absolute;
-        top: 50%;
-        right: 8px;
-        width: 0;
-        height: 0;
-        margin-top: -1px;
-        border-left: 3.5px solid transparent;
-        border-right: 3.5px solid transparent;
-        border-top: 4px solid var(--text-secondary);
+        top: 12px;
+        right: 10px;
+        border: 4px solid transparent;
+        border-top-color: var(--muted);
         pointer-events: none;
       }
-
       select {
         width: 100%;
-        padding: 4px 20px 4px 6px;
-        background: linear-gradient(hsl(0, 0%, 10%), hsl(0, 0%, 14%));
-        color: var(--text-primary);
-        border: 1px solid var(--border);
-        border-radius: 3px;
-        box-shadow: var(--sink);
-        font: inherit;
-        appearance: none;
-        -webkit-appearance: none;
-        cursor: pointer;
-        transition: border-color 120ms ease;
-      }
-
-      select:hover {
-        border-color: hsl(0, 0%, 34%);
-      }
-
-      select:focus {
-        outline: none;
-        border-color: var(--accent-dim);
-        box-shadow: var(--sink), 0 0 0 2px var(--accent-glow);
-      }
-
-      input[type="range"] {
-        width: 100%;
-        height: 15px;
-        margin: 0;
-        background: transparent;
+        height: 28px;
+        padding: 0 24px 0 9px;
+        background: var(--well);
+        border: 1px solid var(--line);
+        border-radius: 5px;
         appearance: none;
         -webkit-appearance: none;
         cursor: pointer;
       }
+      .check { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+      .check input { width: 13px; height: 13px; margin: 0; accent-color: var(--double); }
 
-      input[type="range"]::-webkit-slider-runnable-track {
-        height: 4px;
-        border: 1px solid var(--border);
-        border-radius: 2px;
-        box-shadow: var(--sink);
-        background: linear-gradient(
-          to right,
-          var(--accent) 0 var(--fill, 0%),
-          var(--input-bg) var(--fill, 0%) 100%
-        );
-      }
-
-      input[type="range"]::-webkit-slider-thumb {
-        appearance: none;
-        -webkit-appearance: none;
-        width: 9px;
-        height: 14px;
-        margin-top: -6px;
-        background: linear-gradient(hsl(0, 0%, 88%), hsl(0, 0%, 71%));
-        border: none;
-        border-radius: 2px;
-        box-shadow: 0 1px 3px hsla(0, 0%, 0%, 0.6), inset 0 1px 0 hsla(0, 0%, 100%, 0.5);
-        transition: background 120ms ease, transform 120ms ease, box-shadow 120ms ease;
-      }
-
-      input[type="range"]:hover::-webkit-slider-thumb {
-        background: hsl(0, 0%, 94%);
-      }
-
-      input[type="range"]:active::-webkit-slider-thumb {
-        background: linear-gradient(var(--accent-strong), var(--accent));
-        transform: scaleY(1.1);
-        box-shadow: 0 1px 4px hsla(0, 0%, 0%, 0.65), 0 0 0 3px var(--accent-glow);
-      }
-
-      input[type="range"]:focus {
-        outline: none;
-      }
-
-      input[type="range"]:focus::-webkit-slider-thumb {
-        background: var(--accent);
-      }
-
-      .checklist {
-        max-height: 92px;
-        overflow-y: auto;
-        padding: 3px;
-        background: linear-gradient(hsl(0, 0%, 10%), hsl(0, 0%, 13%));
-        border: 1px solid var(--border);
-        border-radius: 3px;
-        box-shadow: var(--sink);
-      }
-
-      .checklist::-webkit-scrollbar {
-        width: 8px;
-      }
-
-      .checklist::-webkit-scrollbar-thumb {
-        background: hsl(0, 0%, 28%);
-        border: 2px solid var(--input-bg);
-        border-radius: 4px;
-      }
-
-      .checklist label {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 2px 4px;
-        border-radius: 2px;
-        color: var(--text-primary);
-        cursor: pointer;
-        transition: background 100ms ease;
-      }
-
-      .checklist label:hover {
-        background: hsl(0, 0%, 18%);
-      }
-
-      .checklist label.disabled {
-        color: var(--text-faint);
-        cursor: default;
-      }
-
-      .checklist label.disabled:hover {
-        background: transparent;
-      }
-
-      .checklist input {
-        width: 11px;
-        height: 11px;
-        margin: 0;
-        accent-color: var(--accent);
-        cursor: pointer;
-      }
-
-      .check {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        color: var(--text-primary);
-        cursor: pointer;
-      }
-
-      .check input {
-        width: 12px;
-        height: 12px;
-        margin: 0;
-        accent-color: var(--accent);
-        cursor: pointer;
-      }
-
-      .chips {
-        display: flex;
-        gap: 4px;
-        margin-top: 5px;
-      }
-
-      .chips button {
-        min-width: 0;
-        padding: 2px 8px;
-        background: var(--control-bg);
-        color: var(--text-secondary);
-        border: 1px solid var(--border);
-        border-radius: 9px;
-        font: inherit;
-        font-size: 10px;
-        cursor: pointer;
-        transition: color 120ms ease, border-color 120ms ease;
-      }
-
-      .chips button:hover {
-        color: var(--text-primary);
-        border-color: hsl(0, 0%, 34%);
-      }
-
-      #warning {
-        min-height: 15px;
-        padding-top: 3px;
-        color: var(--accent);
-      }
-
-      p.note {
-        margin: 5px 0 2px;
-        color: var(--text-faint);
-      }
-
+      /* ---- what the pointer is on, and the way out ---- */
       footer {
-        position: relative;
-        z-index: 2;
+        flex: none;
         display: flex;
-        justify-content: flex-end;
-        gap: 7px;
-        padding: 10px 14px;
-        border-top: 1px solid var(--border);
-        background: linear-gradient(hsl(0, 0%, 21%), hsl(0, 0%, 17%));
-        box-shadow: 0 -2px 7px hsla(0, 0%, 0%, 0.42), inset 0 1px 0 hsla(0, 0%, 100%, 0.05);
+        align-items: center;
+        gap: 10px;
+        min-height: 76px;
+        padding: 8px 16px;
+        background: var(--panel);
+        border-top: 1px solid var(--well);
       }
+      #info { flex: 1; max-width: 660px; margin-right: auto; color: var(--muted); }
+      #info p { margin: 0; }
+      .explain { display: none; }
+      .explain.open { display: block; }
+      #info.busy #idle { display: none; }
+      #info.busy .explain { color: var(--text); }
+      #warning { color: var(--guide); }
 
       footer button {
-        min-width: 76px;
-        padding: 5px 12px;
-        background: var(--control-bg);
-        color: var(--text-primary);
-        border: 1px solid var(--border);
-        border-radius: 3px;
-        font: inherit;
-        cursor: pointer;
-        transition: background 120ms ease, border-color 120ms ease, transform 60ms ease;
+        flex: none;
+        height: 34px;
+        padding: 0 16px;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 6px;
       }
-
-      footer button:hover {
-        background: hsl(0, 0%, 22%);
-        border-color: hsl(0, 0%, 34%);
-      }
-
-      footer button:active {
-        transform: translateY(1px);
-      }
-
-      footer button {
-        box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.4), inset 0 1px 0 hsla(0, 0%, 100%, 0.06);
-      }
-
+      footer button:hover { background: var(--raised); }
       footer button.primary {
-        background: linear-gradient(var(--accent-strong), var(--accent));
-        color: var(--on-accent);
-        border-color: var(--accent-dim);
+        min-width: 128px;
+        background: var(--double);
+        border-color: var(--double);
+        color: var(--on-colour);
         font-weight: 600;
-        box-shadow: 0 1px 4px hsla(0, 0%, 0%, 0.45), 0 0 11px var(--accent-glow),
-          inset 0 1px 0 hsla(0, 0%, 100%, 0.35);
       }
+      footer button.primary:hover { background: #7ed5e2; }
+      footer button:disabled, footer button.primary:disabled { background: var(--raised); border-color: var(--raised); color: var(--muted); cursor: default; }
 
-      footer button.primary:hover {
-        background: linear-gradient(hsl(203, 92%, 79%), var(--accent-strong));
-        border-color: var(--accent);
-      }
+      #message { flex: 1; padding: 16px; overflow-y: auto; }
+      #message p { margin: 0; }
+      body.plain header { display: none; }
+      body.plain footer { min-height: 54px; justify-content: flex-end; }
+      body.plain #info { display: none; }
 
-      footer button:disabled {
-        opacity: 0.35;
-        cursor: default;
-        transform: none;
-      }
-
-      footer button:disabled:hover {
-        background: linear-gradient(var(--accent-strong), var(--accent));
-        border-color: var(--accent-dim);
+      @media (max-width: 760px) {
+        header { grid-template-columns: auto 1fr; height: auto; padding: 8px 12px; }
+        .types { justify-self: start; }
+        .view { grid-column: 1 / -1; justify-content: flex-start; }
+        #workspace { flex-direction: column; overflow-y: auto; }
+        #timeline { flex: none; height: 300px; }
+        #controls { width: auto; overflow: visible; }
       }
     </style>
   </head>
   <body>
     <header>
-      <h1>Ablign</h1>
-      <span id="subtitle"></span>
+      <div class="brand">
+        <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true">
+          <g stroke-width="2.4" stroke-linecap="round">
+            <path stroke="#f0b64a" d="M3 4v3M8 2v7M13 3.5v4M18 1.5v8M23 4v3" />
+            <path stroke="#5fc6d6" d="M3 15v3M8 13v7M13 14.5v4M18 12.5v8M23 15v3" />
+          </g>
+        </svg>
+        <h1>Ablign</h1>
+      </div>
+      <div class="types" id="types" role="radiogroup" aria-label="What the takes are" data-help="material">
+        <label><input type="radio" name="material" value="voice" checked /><span>Voice</span></label>
+        <label><input type="radio" name="material" value="instrument" /><span>Instrument</span></label>
+        <label><input type="radio" name="material" value="drums" /><span>Drums</span></label>
+      </div>
+      <div class="view" id="view" data-help="zoom">
+        <span id="subtitle"></span>
+        <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
+        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-fit">Fit</button>
+      </div>
     </header>
 
-    <main>
-      <div id="message" hidden><p class="note" id="message-text"></p></div>
+    <div id="message" hidden><p id="message-text"></p></div>
 
-      <div id="settings" hidden>
-        <section>
-          <h2>Takes</h2>
+    <div id="workspace" hidden>
+      <main id="timeline">
+        <canvas id="ruler" aria-hidden="true"></canvas>
+        <div id="lanes" data-help="takes"></div>
+        <div class="legend">
+          <span><i></i>Take to align</span>
+          <span><i class="outline"></i>Guide, drawn over each take</span>
+          <span><i class="quiet"></i>Below Silence, ignored</span>
+        </div>
+      </main>
 
-          <div class="field wide">
-            <span class="name">
-              <label for="material">Type</label>
-              <button type="button" class="help" data-help="material" aria-label="What Type does">?</button>
-            </span>
-            <span class="select">
-              <select id="material">
-                <option value="voice">Voice</option>
-                <option value="instrument">Instrument (guitar, bass, keys)</option>
-              </select>
-            </span>
-          </div>
-          <div class="explain" data-for="material">
-            <p>What the takes are. Voice follows the syllables and leaves an s at its own length. Instrument lines up the attacks and leaves what rings between them alone. Switching also sets Max shift and Hold to suit: a riff repeats itself, so Ablign must not look as far as the next note. On very fast parts, keep Max shift below the gap between two notes.</p>
-          </div>
-
-          <div class="field wide">
-            <span class="name">
-              <label for="guide">Guide</label>
-              <button type="button" class="help" data-help="guide" aria-label="What Guide means">?</button>
-            </span>
-            <span class="select"><select id="guide"></select></span>
-          </div>
-          <div class="explain" data-for="guide">
-            <p>The take everything else lines up with — usually your lead vocal. It is never moved.</p>
-          </div>
-
-          <div class="field wide top">
-            <span class="name">
-              <label>Doubles</label>
-              <button type="button" class="help" data-help="dubs" aria-label="What Doubles means">?</button>
-            </span>
-            <span>
-              <div class="checklist" id="dubs"></div>
-              <span class="chips">
-                <button type="button" id="all">All</button>
-                <button type="button" id="none">None</button>
-              </span>
-            </span>
-          </div>
-          <div class="explain" data-for="dubs">
-            <p>The takes that get moved onto the guide. Tick as many as you like — a backing pair, left and right, goes through in one pass.</p>
-          </div>
-
-          <div class="field wide">
-            <span class="name">
-              <label for="chain">Chain</label>
-              <button type="button" class="help" data-help="chain" aria-label="What Chain does">?</button>
-            </span>
-            <label class="check"><input type="checkbox" id="chain" /><span>Use each aligned take as a reference for the next</span></label>
-          </div>
-          <div class="explain" data-for="chain">
-            <p>Off, every double is matched against the guide alone. On, a double is also matched against the ones already aligned above it, and each frame is judged by whichever reference agrees best. A backing part usually resembles the backing part beside it — same register, same delivery — more than it resembles the lead, so the extra reference helps most exactly where the lead alone is ambiguous. Takes are used in the order they appear in the list. Off by default: on synthetic material it measures no better than the lead alone, so try it on your own tracks and keep it only if you hear the difference.</p>
-          </div>
-
-          <div id="warning"></div>
-        </section>
-
-        <section>
-          <h2>Alignment</h2>
-
-          <div class="field">
-            <span class="name">
-              <label for="strength">Strength</label>
-              <button type="button" class="help" data-help="strength" aria-label="What Strength does">?</button>
-            </span>
+      <aside id="controls">
+        <div class="dial" data-help="strength">
+          <label for="strength">Strength</label>
+          <div class="knob" id="knob">
+            <svg width="112" height="98" viewBox="0 0 112 98" aria-hidden="true">
+              <path id="arc-back" fill="none" stroke="#16181c" stroke-width="7" stroke-linecap="round" />
+              <path id="arc" fill="none" stroke="#5fc6d6" stroke-width="7" stroke-linecap="round" />
+            </svg>
             <input type="range" id="strength" min="0" max="100" step="1" />
-            <output id="strength-value"></output>
+            <output id="strength-value" for="strength"></output>
           </div>
-          <div class="explain" data-for="strength">
-            <p>How much of the measured correction to apply. At 100% the take sits exactly on the guide. Lower it to leave the take deliberately loose, so two voices still sound like two people rather than one thick one. 0% changes nothing.</p>
-          </div>
+          <div class="ends"><span>Loose</span><span>Tight</span></div>
+        </div>
 
-          <div class="field">
-            <span class="name">
-              <label for="maxShift">Max shift</label>
-              <button type="button" class="help" data-help="maxShift" aria-label="What Max shift does">?</button>
-            </span>
-            <input type="range" id="maxShift" min="20" max="1000" step="10" />
-            <output id="maxShift-value"></output>
-          </div>
-          <div class="explain" data-for="maxShift">
-            <p>How far Ablign may look when hunting for a word. This is the control to reach for when a syllable lands on the wrong word: a wide setting is not the cautious choice, it is the licence to go looking two syllables away and take the wrong one. Narrow it — 100 to 150 ms suits most doubles — and the search physically cannot stray. Widen it only for a take that genuinely enters late, and the log says CLIPPED when a correction wanted more room than it was given.</p>
-          </div>
+        <div class="field" data-help="maxShift">
+          <div class="row"><label for="maxShift">Max shift</label><output id="maxShift-value"></output></div>
+          <input class="slider" type="range" id="maxShift" min="20" max="1000" step="10" />
+        </div>
+        <div class="field" id="smoothing-field" data-help="smoothing">
+          <div class="row"><label for="smoothing">Smoothing</label><output id="smoothing-value"></output></div>
+          <input class="slider" type="range" id="smoothing" min="0" max="300" step="5" />
+        </div>
+        <div class="field" data-help="maxStretch">
+          <div class="row"><label for="maxStretch">Max stretch</label><output id="maxStretch-value"></output></div>
+          <input class="slider" type="range" id="maxStretch" min="5" max="200" step="5" />
+        </div>
+        <div class="field" data-help="hold">
+          <div class="row"><label for="hold">Hold</label><output id="hold-value"></output></div>
+          <input class="slider" type="range" id="hold" min="0" max="100" step="5" />
+        </div>
+        <div class="field" data-help="gate">
+          <div class="row"><label for="gate">Silence</label><output id="gate-value"></output></div>
+          <input class="slider" type="range" id="gate" min="-80" max="-20" step="1" />
+        </div>
 
-          <div class="field">
-            <span class="name">
-              <label for="smoothing">Smoothing</label>
-              <button type="button" class="help" data-help="smoothing" aria-label="What Smoothing does">?</button>
-            </span>
-            <input type="range" id="smoothing" min="0" max="300" step="5" />
-            <output id="smoothing-value"></output>
-          </div>
-          <div class="explain" data-for="smoothing">
-            <p>Steadies the correction. Inside a held vowel every instant looks alike, so the raw match jitters — this removes the jitter, not the correction. More of it stretches the take more gently; less follows the match more literally, jitter included.</p>
-          </div>
-
-          <div class="field">
-            <span class="name">
-              <label for="maxStretch">Max stretch</label>
-              <button type="button" class="help" data-help="maxStretch" aria-label="What Max stretch does">?</button>
-            </span>
-            <input type="range" id="maxStretch" min="5" max="200" step="5" />
-            <output id="maxStretch-value"></output>
-          </div>
-          <div class="explain" data-for="maxStretch">
-            <p>How hard the gap between two words may be stretched or squeezed. A correction needing more than this comes out only partly applied. Lower it if a take warbles where it had to stretch a long way.</p>
-          </div>
-
-          <div class="field">
-            <span class="name">
-              <label for="hold">Hold</label>
-              <button type="button" class="help" data-help="hold" aria-label="What Hold does">?</button>
-            </span>
-            <input type="range" id="hold" min="0" max="100" step="5" />
-            <output id="hold-value"></output>
-          </div>
-          <div class="explain" data-for="hold">
-            <p>How strongly a take that is already in place resists being moved. At 0 the matcher decides purely on what it hears, which is the most accurate reading when the takes give it something to go on — and the most erratic when they do not. A double that was already tight offers no strong evidence anywhere, so the alignment can wander and throw a syllable out of place. Raise this for those; it costs a little accuracy elsewhere, so leave it down when a take genuinely needs moving.</p>
-          </div>
-
-          <div class="field">
-            <span class="name">
-              <label for="gate">Silence</label>
-              <button type="button" class="help" data-help="gate" aria-label="What Silence does">?</button>
-            </span>
-            <input type="range" id="gate" min="-80" max="-20" step="1" />
-            <output id="gate-value"></output>
-          </div>
-          <div class="explain" data-for="gate">
-            <p>Breath, room tone and headphone bleed sit below this level and get ignored. Raise it for a noisy take, lower it for a very quiet one.</p>
-          </div>
-        </section>
-
-        <section>
-          <h2>Result</h2>
-
-          <div class="field wide">
-            <span class="name">
-              <label for="destination">Put it</label>
-              <button type="button" class="help" data-help="destination" aria-label="What Put it does">?</button>
-            </span>
-            <span class="select">
-              <select id="destination">
-                <option value="replace">Replace, original to a take lane</option>
-                <option value="track">On a new audio track</option>
-                <option value="take">On a new take lane</option>
-              </select>
-            </span>
-          </div>
-          <div class="explain" data-for="destination">
-            <p>Where the aligned takes land. Replace puts the aligned version on the track, and Live keeps the take it displaced on a take lane underneath, so you can flip between the two. A new track plays straight away and deactivates the take it stands in for over the selected range — a longer clip is split first, so whatever lies outside carries on playing, and reactivating the clip in Live brings the original back. A take lane keeps the original playing and parks the aligned version below, silent until you swap the lane in.</p>
-          </div>
-
-          <p class="note" id="destination-note"></p>
-        </section>
-      </div>
-    </main>
+        <div class="output">
+          <label for="destination">Put the result</label>
+          <span class="select" data-help="destination">
+            <select id="destination">
+              <option value="replace">In place, original to a take lane</option>
+              <option value="track">On a new audio track</option>
+              <option value="take">On a new take lane</option>
+            </select>
+          </span>
+          <label class="check" data-help="chain"><input type="checkbox" id="chain" /><span>Chain the aligned takes</span></label>
+        </div>
+      </aside>
+    </div>
 
     <footer>
-      <button id="cancel">Cancel</button>
-      <button id="apply" class="primary">Align</button>
+      <div id="info">
+        <p id="warning" role="status"></p>
+        <p id="idle">Point at any control to see what it does.</p>
+        <div class="explain" data-for="material"><p>What the takes are. Voice follows the syllables and leaves an s at its own length. Instrument lines up the attacks and lets chords ring. Drums moves each hit whole, without stretching it. Switching sets Max shift and Hold to suit.</p></div>
+        <div class="explain" data-for="zoom"><p>Zoom in to see how far apart the takes are. Drag a waveform to move along it, or hold Ctrl or Cmd and scroll to zoom where the pointer is.</p></div>
+        <div class="explain" data-for="takes"><p>The guide never moves. Every take ticked Align is moved onto it. Where the gold outline and the blue wave part ways, the take is early or late. The shaded band around the pointer is how far Max shift lets Ablign look.</p></div>
+        <div class="explain" data-for="strength"><p>How much of the correction to apply. At 100 % the take sits exactly on the guide. Lower it to keep some looseness, so two performers still sound like two. 0 % changes nothing.</p></div>
+        <div class="explain" data-for="maxShift"><p>How far Ablign may look for a match. If a word or a hit lands on the wrong one, lower it. On fast riffs and drums, keep it below the gap between two notes. Raise it only for a take that comes in really late.</p></div>
+        <div class="explain" data-for="smoothing"><p>How gently the correction bends. Lower follows every syllable closely, higher gives a steadier take with less stretching inside held notes. Drums does not need it, since hits are moved whole.</p></div>
+        <div class="explain" data-for="maxStretch"><p>The most any moment may be stretched or squeezed. Lower it if a take warbles. A take by the same performer loses very little accuracy, but one that is far out may then not be fully corrected.</p></div>
+        <div class="explain" data-for="hold"><p>How strongly a take that is already in place resists being moved. Raise it when a tight take comes back worse than it went in. Leave it low when a take really needs moving.</p></div>
+        <div class="explain" data-for="gate"><p>Anything quieter than this is ignored: breath, room noise, headphone bleed. It shows in grey on the waveforms. Raise it for a noisy take, lower it for a very quiet one.</p></div>
+        <div class="explain" data-for="destination"><p>In place swaps the take and keeps the original on a take lane below. A new track plays straight away and deactivates the original over the selection. A new take lane stays silent until you switch to it.</p></div>
+        <div class="explain" data-for="chain"><p>Each aligned take also serves as a reference for the ones below it. Worth trying when backing parts resemble each other more than the lead. Off by default, because it measures no better in general.</p></div>
+      </div>
+      <button type="button" id="cancel">Cancel</button>
+      <button type="button" id="apply" class="primary">Align</button>
     </footer>
 
     <script>
@@ -659,100 +405,324 @@
 
       const applyButton = document.getElementById("apply");
       const cancelButton = document.getElementById("cancel");
+      const cancel = () => closeWithResult({ apply: false });
+      cancelButton.addEventListener("click", cancel);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") cancel();
+        // On a button or the list, Enter already means something.
+        const taken = event.target.closest && event.target.closest("button, select");
+        if (event.key === "Enter" && !taken && !applyButton.disabled && !applyButton.hidden) applyButton.click();
+      });
 
       if (payload.mode === "message") {
+        document.body.classList.add("plain");
         document.getElementById("message").hidden = false;
         document.getElementById("message-text").textContent = payload.message;
         applyButton.hidden = true;
         cancelButton.textContent = "Close";
       } else {
-        document.getElementById("settings").hidden = false;
+        document.getElementById("workspace").hidden = false;
         document.getElementById("subtitle").textContent = payload.range;
 
-        // One "?" at a time, so the panel never grows into a wall of text.
-        const explanations = document.querySelectorAll(".explain");
-        for (const button of document.querySelectorAll(".help")) {
-          button.addEventListener("click", () => {
-            const target = button.dataset.help;
-            const wasOpen = button.classList.contains("on");
-            for (const other of document.querySelectorAll(".help")) other.classList.remove("on");
-            for (const panel of explanations) panel.classList.remove("open");
-            if (!wasOpen) {
-              button.classList.add("on");
-              document.querySelector('.explain[data-for="' + target + '"]').classList.add("open");
-            }
-          });
+        // ---- explanations ------------------------------------------------
+        const info = document.getElementById("info");
+        const panels = {};
+        for (const panel of document.querySelectorAll(".explain")) panels[panel.dataset.for] = panel;
+        function explain(event) {
+          const from = event.target.closest && event.target.closest("[data-help]");
+          for (const name in panels) panels[name].classList.toggle("open", !!from && from.dataset.help === name);
+          info.classList.toggle("busy", !!from);
         }
+        document.addEventListener("pointerover", explain);
+        document.addEventListener("focusin", explain);
 
-        const chainBox = document.getElementById("chain");
-        chainBox.checked = payload.chain === true;
+        // ---- waveforms ---------------------------------------------------
+        const seconds = payload.seconds;
+        const FLOOR = payload.floorDb;
+        const levels = Array.from({ length: 256 }, (_, i) => (i ? 10 ** ((FLOOR * (1 - i / 255)) / 20) : 0));
+        const waves = payload.waves.map((text) => {
+          if (!text) return null;
+          const raw = atob(text);
+          const n = raw.length / 2;
+          const peak = new Uint8Array(n);
+          const rms = new Uint8Array(n);
+          let top = 1;
+          for (let i = 0; i < n; i++) {
+            peak[i] = raw.charCodeAt(i);
+            rms[i] = raw.charCodeAt(n + i);
+            top = Math.max(top, peak[i]);
+          }
+          // Each lane fills its height: this compares timing, not level.
+          return { n, peak, rms, gain: 1 / levels[top] };
+        });
 
-        const guideSelect = document.getElementById("guide");
-        const dubList = document.getElementById("dubs");
-        const boxes = [];
+        const lanesBox = document.getElementById("lanes");
+        const ruler = document.getElementById("ruler");
+        const lanes = [];
+        let guide = 0;
+        let viewFrom = 0;
+        let viewTo = seconds;
+        let pointer = null;
 
         payload.tracks.forEach((name, index) => {
-          const option = document.createElement("option");
-          option.value = String(index);
-          option.textContent = name;
-          guideSelect.appendChild(option);
+          const lane = document.createElement("div");
+          const head = document.createElement("div");
+          head.className = "head";
+          const title = document.createElement("div");
+          title.className = "title";
+          title.textContent = name;
+          title.title = name;
+          const roles = document.createElement("div");
+          roles.className = "roles";
+          const role = (type, text) => {
+            const label = document.createElement("label");
+            const input = document.createElement("input");
+            input.type = type;
+            input.setAttribute("aria-label", text + ": " + name);
+            const word = document.createElement("span");
+            word.textContent = text;
+            label.append(input, word);
+            roles.append(label);
+            return input;
+          };
+          const radio = role("radio", "Guide");
+          radio.name = "guide";
+          radio.checked = index === 0;
+          const box = role("checkbox", "Align");
+          box.checked = index !== 0;
+          const canvas = document.createElement("canvas");
+          head.append(title, roles);
+          const wave = document.createElement("div");
+          wave.className = "wave";
+          wave.append(canvas);
+          lane.append(head, wave);
+          lanesBox.append(lane);
+          lanes.push({ lane, radio, box, canvas });
 
-          const row = document.createElement("label");
-          const box = document.createElement("input");
-          box.type = "checkbox";
-          box.value = String(index);
-          box.checked = true;
-          const text = document.createElement("span");
-          text.textContent = name;
-          row.appendChild(box);
-          row.appendChild(text);
-          dubList.appendChild(row);
-          boxes.push({ box, row });
+          radio.addEventListener("change", () => {
+            // The old guide becomes a take like the others.
+            lanes[guide].box.checked = true;
+            guide = index;
+            validate();
+          });
+          box.addEventListener("change", validate);
         });
-        guideSelect.value = "0";
 
         const warning = document.getElementById("warning");
-
-        // The guide cannot also be one of the doubles, so its own box is held
-        // off rather than merely ignored later.
         function validate() {
-          const guide = Number(guideSelect.value);
           let chosen = 0;
-          boxes.forEach(({ box, row }, index) => {
+          lanes.forEach(({ lane, box }, index) => {
             const isGuide = index === guide;
             if (isGuide) box.checked = false;
             box.disabled = isGuide;
-            row.classList.toggle("disabled", isGuide);
+            lane.className = "lane " + (isGuide ? "guide" : box.checked ? "on" : "off");
             if (box.checked) chosen++;
           });
-          warning.textContent = chosen ? "" : "Tick at least one double.";
+          warning.textContent = chosen ? "" : "Tick Align on at least one take.";
           applyButton.disabled = chosen === 0;
-          applyButton.textContent = chosen > 1 ? "Align " + chosen + " tracks" : "Align";
+          applyButton.textContent = chosen > 1 ? "Align " + chosen + " takes" : "Align 1 take";
+          if (!chosen) applyButton.textContent = "Align";
+          draw();
         }
 
-        guideSelect.addEventListener("change", validate);
-        for (const { box } of boxes) box.addEventListener("change", validate);
-        document.getElementById("all").addEventListener("click", () => {
-          for (const { box } of boxes) if (!box.disabled) box.checked = true;
-          validate();
-        });
-        document.getElementById("none").addEventListener("click", () => {
-          for (const { box } of boxes) box.checked = false;
-          validate();
-        });
+        function surface(canvas) {
+          const ratio = window.devicePixelRatio || 1;
+          const width = canvas.clientWidth;
+          const height = canvas.clientHeight;
+          if (canvas.width !== Math.round(width * ratio)) canvas.width = Math.round(width * ratio);
+          if (canvas.height !== Math.round(height * ratio)) canvas.height = Math.round(height * ratio);
+          const g = canvas.getContext("2d");
+          g.setTransform(ratio, 0, 0, ratio, 0, 0);
+          g.clearRect(0, 0, width, height);
+          return { g, width, height, pixel: 1 / ratio };
+        }
 
-        const notes = {
-          replace: "The take it displaces goes to a lane below — moved by Live, or rebuilt by Ablign if Live does not. Undo restores the exact one.",
-          track: "One new track per double. The take it stands in for is deactivated over the selection only — a longer clip is split first, so the rest keeps playing.",
-          take: "Take lanes do not play until you swap the lane in.",
+        /** Loudest value of a wave under each pixel, and its place between columns when zoomed in. */
+        function sample(wave, values, x, width, step = 1) {
+          const scale = (((viewTo - viewFrom) / seconds) * wave.n * step) / width;
+          const start = (viewFrom / seconds) * wave.n + (x * scale) / step;
+          if (scale <= 1) {
+            const at = Math.min(wave.n - 1, Math.max(0, start - 0.5));
+            const k = Math.floor(at);
+            const a = levels[values[k]];
+            const b = levels[values[Math.min(wave.n - 1, k + 1)]];
+            return a + (b - a) * (at - k);
+          }
+          let best = 0;
+          const end = Math.min(wave.n, Math.ceil(start + scale));
+          for (let i = Math.max(0, Math.floor(start)); i < end; i++) best = Math.max(best, values[i]);
+          return levels[best];
+        }
+
+        const toX = (time, width) => ((time - viewFrom) / (viewTo - viewFrom)) * width;
+
+        function drawLane({ canvas }, index) {
+          const { g, width, height, pixel } = surface(canvas);
+          const middle = height / 2;
+          const reach = middle - 6;
+          g.fillStyle = "#262a31";
+          for (const t of ticks(width)) g.fillRect(Math.round(toX(t, width)), 0, 1, height);
+
+          if (pointer !== null) {
+            const shift = Number(document.getElementById("maxShift").value) / 1000;
+            const x = toX(pointer, width);
+            if (index !== guide) {
+              g.fillStyle = "rgba(240, 182, 74, 0.13)";
+              const half = (shift / (viewTo - viewFrom)) * width;
+              g.fillRect(x - half, 0, half * 2, height);
+            }
+            g.fillStyle = "#e3e6ea";
+            g.fillRect(Math.round(x), 0, 1, height);
+          }
+
+          const wave = waves[index];
+          if (!wave) {
+            g.fillStyle = "#a0a7b2";
+            g.font = "12px " + getComputedStyle(document.body).fontFamily;
+            g.textAlign = "center";
+            g.fillText("No preview for this file. It can still be aligned.", width / 2, middle + 4);
+          } else {
+            const gate = 10 ** (Number(document.getElementById("gate").value) / 20);
+            const live = index === guide || lanes[index].box.checked;
+            const colour = index === guide ? "#f0b64a" : "#5fc6d6";
+            for (let x = 0; x < width; x += pixel) {
+              const peak = Math.max(0.5, sample(wave, wave.peak, x, width, pixel) * wave.gain * reach);
+              const rms = sample(wave, wave.rms, x, width, pixel);
+              const heard = live && rms > gate;
+              g.fillStyle = heard ? colour : "#4a515c";
+              g.globalAlpha = heard ? 0.5 : 1;
+              g.fillRect(x, middle - peak, pixel, peak * 2);
+              if (!heard) continue;
+              g.globalAlpha = 1;
+              const body = rms * wave.gain * reach;
+              g.fillRect(x, middle - body, pixel, body * 2);
+            }
+            g.globalAlpha = 1;
+          }
+
+          // The guide over each take, so an early or late one shows as a gap.
+          const lead = waves[guide];
+          if (lead && wave && index !== guide && lanes[index].box.checked) {
+            g.strokeStyle = "#f0b64a";
+            g.lineWidth = 1.25;
+            g.lineJoin = "round";
+            for (const side of [-1, 1]) {
+              g.beginPath();
+              for (let x = 0; x <= width; x++) {
+                g.lineTo(x, middle + side * sample(lead, lead.peak, x, width) * lead.gain * reach);
+              }
+              g.stroke();
+            }
+          }
+        }
+
+        function tickStep(width) {
+          const wanted = ((viewTo - viewFrom) * 80) / Math.max(1, width);
+          return [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s >= wanted) || 1200;
+        }
+        function ticks(width) {
+          const step = tickStep(width);
+          const out = [];
+          for (let k = Math.ceil(viewFrom / step); k * step <= viewTo; k++) out.push(k * step);
+          return out;
+        }
+        const clock = (time, step) => {
+          const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+          const minutes = Math.floor(time / 60 + 1e-9);
+          const rest = Math.max(0, time - minutes * 60).toFixed(digits);
+          return minutes ? minutes + ":" + rest.padStart(digits ? 3 + digits : 2, "0") : rest + " s";
         };
-        const destination = document.getElementById("destination");
-        const destinationNote = document.getElementById("destination-note");
-        function describe() {
-          destinationNote.textContent = notes[destination.value];
+
+        function drawRuler() {
+          const { g, width, height } = surface(ruler);
+          const left = lanes[0].canvas.parentElement.offsetLeft - lanesBox.offsetLeft;
+          const wide = lanes[0].canvas.clientWidth;
+          g.font = "11px " + getComputedStyle(document.body).fontFamily;
+          const step = tickStep(wide);
+          for (const t of ticks(wide)) {
+            const x = left + toX(t, wide);
+            g.fillStyle = "#3e444e";
+            g.fillRect(Math.round(x), height - 6, 1, 6);
+            g.fillStyle = "#a0a7b2";
+            if (x + 40 < width) g.fillText(clock(t, step), x + 5, height - 8);
+          }
         }
-        destination.addEventListener("change", describe);
-        describe();
+
+        let queued = false;
+        function draw() {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => {
+            queued = false;
+            drawRuler();
+            lanes.forEach(drawLane);
+          });
+        }
+        new ResizeObserver(draw).observe(lanesBox);
+
+        function show(from, width) {
+          const span = Math.min(seconds, Math.max(Math.min(0.25, seconds), width));
+          viewFrom = Math.min(seconds - span, Math.max(0, from));
+          viewTo = viewFrom + span;
+          draw();
+        }
+        function zoom(factor, around) {
+          const span = viewTo - viewFrom;
+          const centre = around === undefined ? viewFrom + span / 2 : around;
+          const next = Math.min(seconds, Math.max(Math.min(0.25, seconds), span * factor));
+          show(centre - ((centre - viewFrom) / span) * next, next);
+        }
+        document.getElementById("zoom-in").addEventListener("click", () => zoom(0.5));
+        document.getElementById("zoom-out").addEventListener("click", () => zoom(2));
+        document.getElementById("zoom-fit").addEventListener("click", () => show(0, seconds));
+
+        const timeAt = (event, canvas) => {
+          const box = canvas.getBoundingClientRect();
+          return viewFrom + ((event.clientX - box.left) / box.width) * (viewTo - viewFrom);
+        };
+        for (const { canvas } of lanes) {
+          let held = null;
+          canvas.addEventListener("pointerdown", (event) => {
+            held = timeAt(event, canvas);
+            canvas.setPointerCapture(event.pointerId);
+          });
+          canvas.addEventListener("pointerup", () => (held = null));
+          canvas.addEventListener("pointercancel", () => (held = null));
+          canvas.addEventListener("pointermove", (event) => {
+            if (held !== null) show(viewFrom + held - timeAt(event, canvas), viewTo - viewFrom);
+            pointer = timeAt(event, canvas);
+            draw();
+          });
+          canvas.addEventListener("pointerleave", () => {
+            pointer = null;
+            draw();
+          });
+          canvas.addEventListener("wheel", (event) => {
+            if (event.ctrlKey || event.metaKey) {
+              event.preventDefault();
+              zoom(Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.01), timeAt(event, canvas));
+            } else if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+              event.preventDefault();
+              const span = viewTo - viewFrom;
+              show(viewFrom + (event.deltaX / canvas.clientWidth) * span, span);
+            }
+          }, { passive: false });
+        }
+
+        // ---- settings ----------------------------------------------------
+        const arcPoint = (share, radius) => {
+          const angle = ((135 + 270 * share) * Math.PI) / 180;
+          return [56 + radius * Math.cos(angle), 54 + radius * Math.sin(angle)];
+        };
+        const arcPath = (share) => {
+          const [x, y] = arcPoint(0, 44);
+          const [u, v] = arcPoint(share, 44);
+          return "M" + x + " " + y + "A44 44 0 " + (share > 2 / 3 ? 1 : 0) + " 1 " + u + " " + v;
+        };
+        document.getElementById("arc-back").setAttribute("d", arcPath(1));
+        function turnKnob(share) {
+          document.getElementById("arc").setAttribute("d", arcPath(Math.max(0.0001, share)));
+        }
 
         const sliders = [
           ["strength", (v) => v + " %"],
@@ -766,39 +736,73 @@
           const input = document.getElementById(id);
           const readout = document.getElementById(id + "-value");
           input.value = String(payload.settings[id]);
-          const show = () => {
+          const refresh = () => {
             readout.textContent = format(input.value);
-            // Paint the track up to the thumb so the slider reads at a glance.
-            const span = Number(input.max) - Number(input.min);
-            const at = ((Number(input.value) - Number(input.min)) / span) * 100;
-            input.style.setProperty("--fill", at + "%");
+            const share = (Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min));
+            input.style.setProperty("--fill", share * 100 + "%");
+            if (id === "strength") turnKnob(share);
+            if (id === "gate" || id === "maxShift") draw();
           };
-          input.addEventListener("input", show);
-          show();
+          input.addEventListener("input", refresh);
+          input.addEventListener("dblclick", () => {
+            input.value = String(payload.settings[id]);
+            refresh();
+          });
+          refresh();
         }
 
-        const material = document.getElementById("material");
-        material.addEventListener("change", () => {
-          const preset = payload.presets[material.value];
+        const knob = document.getElementById("knob");
+        const strength = document.getElementById("strength");
+        const setStrength = (value) => {
+          strength.value = String(Math.round(value));
+          strength.dispatchEvent(new Event("input"));
+        };
+        let turning = null;
+        knob.addEventListener("pointerdown", (event) => {
+          turning = { y: event.clientY, x: event.clientX, value: Number(strength.value) };
+          knob.setPointerCapture(event.pointerId);
+          strength.focus();
+          event.preventDefault();
+        });
+        knob.addEventListener("pointermove", (event) => {
+          if (!turning) return;
+          const moved = turning.y - event.clientY + (event.clientX - turning.x);
+          setStrength(Math.min(100, Math.max(0, turning.value + moved * 0.6)));
+        });
+        for (const end of ["pointerup", "pointercancel"]) knob.addEventListener(end, () => (turning = null));
+        knob.addEventListener("dblclick", () => setStrength(payload.settings.strength));
+        knob.addEventListener("wheel", (event) => {
+          event.preventDefault();
+          setStrength(Math.min(100, Math.max(0, Number(strength.value) - Math.sign(event.deltaY) * 2)));
+        }, { passive: false });
+
+        const materialNow = () => document.querySelector('input[name="material"]:checked').value;
+        document.getElementById("types").addEventListener("change", () => {
+          const preset = payload.presets[materialNow()];
           for (const id of Object.keys(preset)) {
             const input = document.getElementById(id);
             input.value = String(preset[id]);
             input.dispatchEvent(new Event("input"));
           }
+          const drums = materialNow() === "drums";
+          document.getElementById("smoothing").disabled = drums;
+          document.getElementById("smoothing-field").classList.toggle("idle", drums);
         });
+
+        const destination = document.getElementById("destination");
+        const chainBox = document.getElementById("chain");
+        chainBox.checked = payload.chain === true;
 
         validate();
 
         applyButton.addEventListener("click", () => {
           closeWithResult({
             apply: true,
-            guide: Number(guideSelect.value),
-            dubs: boxes
-              .filter(({ box }) => box.checked)
-              .map(({ box }) => Number(box.value)),
+            guide: guide,
+            dubs: lanes.flatMap(({ box }, index) => (box.checked ? [index] : [])),
             destination: destination.value,
             chain: chainBox.checked,
-            material: document.getElementById("material").value,
+            material: materialNow(),
             strength: Number(document.getElementById("strength").value),
             maxShiftMs: Number(document.getElementById("maxShift").value),
             smoothingMs: Number(document.getElementById("smoothing").value),
@@ -808,14 +812,6 @@
           });
         });
       }
-
-      cancelButton.addEventListener("click", () => closeWithResult({ apply: false }));
-      document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeWithResult({ apply: false });
-        if (event.key === "Enter" && !applyButton.disabled && !applyButton.hidden) {
-          applyButton.click();
-        }
-      });
     </script>
   </body>
 </html>

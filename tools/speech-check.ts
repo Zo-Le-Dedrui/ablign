@@ -26,8 +26,7 @@ import { promisify } from "node:util";
 import {
   matchAgainst,
   prepareGuide,
-  DEFAULT_SETTINGS,
-  INSTRUMENT_SETTINGS,
+  PRESETS,
   type AlignSettings,
 } from "../src/align.js";
 import { warpChannels } from "../src/audio/wsola.js";
@@ -282,6 +281,7 @@ async function score(take: Take, settings: AlignSettings): Promise<Score> {
     [read] = await warpChannels([ramp], toMono(take.dub), {
       sampleRate: SAMPLE_RATE,
       inputAt: result.inputAt,
+      ...(result.locked ? { locked: result.locked } : {}),
       outputLength: take.guide.length,
     });
   }
@@ -308,7 +308,7 @@ const over = (v: number[], ms: number) => (100 * v.filter((x) => x > ms).length)
 
 const overrides = JSON.parse(option("settings", "{}")) as Partial<AlignSettings>;
 const settings = {
-  ...(option("material", "voice") === "instrument" ? INSTRUMENT_SETTINGS : DEFAULT_SETTINGS),
+  ...PRESETS[option("material", "voice") as AlignSettings["material"]],
   ...overrides,
 };
 const SETS: [string, string[], number][] = [

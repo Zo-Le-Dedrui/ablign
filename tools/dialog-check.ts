@@ -38,18 +38,18 @@ check(
   readoutsMissing.length ? readoutsMissing.join(", ") : `${sliderIds.length} sliders`,
 );
 
-// Each "?" button reveals the panel whose data-for matches its data-help. The
-// pairing is a string on both sides and nothing enforces it: a mismatch gives a
-// button that visibly does nothing when clicked.
-const helps = [...html.matchAll(/class="help" data-help="([^"]+)"/g)].map((m) => m[1]!);
+// Pointing at a control shows the panel whose data-for matches its data-help.
+// The pairing is a string on both sides and nothing enforces it: a mismatch
+// gives a control that explains nothing.
+const helps = [...html.matchAll(/ data-help="([^"]+)"/g)].map((m) => m[1]!);
 const panels = [...html.matchAll(/class="explain" data-for="([^"]+)"/g)].map((m) => m[1]!);
 const orphanButtons = helps.filter((name) => !panels.includes(name));
 const orphanPanels = panels.filter((name) => !helps.includes(name));
 check(
-  "every ? opens a panel",
+  "every control is explained",
   helps.length > 0 && orphanButtons.length === 0 && orphanPanels.length === 0,
   orphanButtons.length || orphanPanels.length
-    ? `buttons without a panel: ${orphanButtons.join(", ") || "none"}; panels without a button: ${orphanPanels.join(", ") || "none"}`
+    ? `controls without a panel: ${orphanButtons.join(", ") || "none"}; panels without a control: ${orphanPanels.join(", ") || "none"}`
     : `${helps.length} paired`,
 );
 
@@ -101,7 +101,7 @@ check(
 // The dialog and the command agree on a payload shape by convention only —
 // nothing type-checks across the `postMessage` boundary. Renaming a field on
 // one side and not the other yields a dialog that closes and does nothing.
-const emitted = html.slice(html.indexOf("closeWithResult({"));
+const emitted = html.slice(html.lastIndexOf("closeWithResult({"));
 const emittedKeys = [...emitted.slice(0, emitted.indexOf("});")).matchAll(/^\s{12}(\w+):/gm)].map(
   (m) => m[1]!,
 );

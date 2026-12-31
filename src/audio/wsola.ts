@@ -22,6 +22,8 @@ import { Fft, nextPowerOfTwo } from "./fft.js";
  * the result can follow it.
  */
 const WINDOW_AT_44K = 1536;
+/** Shorter where parts are copied whole, so a hit needs less room before it. */
+const LOCKED_WINDOW = 768;
 const REFERENCE_RATE = 44100;
 
 /** Pull toward the curve's own answer, as a fraction of the best possible score. */
@@ -52,6 +54,8 @@ export interface WarpOptions {
   /** Output sample position -> input sample position. Must be non-decreasing. */
   inputAt: (outputSample: number) => number;
   outputLength: number;
+  /** Output samples to copy from exactly where the curve says, with no sliding. */
+  locked?: (outputSample: number) => boolean;
   onProgress?: (fraction: number) => Promise<void>;
   shouldAbort?: () => boolean;
 }
@@ -182,7 +186,7 @@ export async function warpChannels(
 ): Promise<Float32Array[]> {
   const { sampleRate, inputAt, outputLength } = options;
 
-  let window = Math.round((WINDOW_AT_44K * sampleRate) / REFERENCE_RATE);
+  let window = Math.round(((options.locked ? LOCKED_WINDOW : WINDOW_AT_44K) * sampleRate) / REFERENCE_RATE);
   window += window % 2; // an even length keeps the 50 % hop exact
   const hop = window / 2;
   const radius = Math.round(SLIDE * sampleRate);
@@ -210,7 +214,8 @@ export async function warpChannels(
     const ideal = Math.round(inputAt(outputAt));
 
     // The first grain has nothing to continue, so it lands exactly on the curve.
-    const source = previous < 0 ? ideal : matcher.bestOffset(mono, previous + hop, ideal).at;
+    const exact = previous < 0 || options.locked?.(outputAt + hop);
+    const source = exact ? ideal : matcher.bestOffset(mono, previous + hop, ideal).at;
     previous = source;
 
     for (let i = 0; i < window; i++) {

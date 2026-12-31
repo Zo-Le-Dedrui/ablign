@@ -8,6 +8,7 @@
  *
  *   npx tsx tools/host-check.ts              as voices
  *   npx tsx tools/host-check.ts instrument   as instruments
+ *   npx tsx tools/host-check.ts drums        as drums
  */
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -87,6 +88,7 @@ const module = (known: Record<string, unknown>): unknown =>
 
 const problems: string[] = [];
 const messages: string[] = [];
+let pictures = 0;
 let command: ((selection: unknown) => void) | undefined;
 let finish: () => void;
 const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -110,7 +112,9 @@ const host = {
         done('{"apply":false}');
         finish();
       } else {
-        const preset = material === "instrument" ? { maxShiftMs: 80, holdPercent: 50 } : {};
+        const waves = /"waves":\[([^\]]*)\]/.exec(page)?.[1] ?? "";
+        pictures = waves.split(",").filter((w) => w.length > 1000 && /[^"A]/.test(w)).length;
+        const preset = material !== "voice" ? { maxShiftMs: 80, holdPercent: 50 } : {};
         const answer = { apply: true, guide: 0, dubs: [1], destination: "replace", material };
         done(JSON.stringify({ ...answer, ...preset }));
       }
@@ -195,6 +199,7 @@ await Promise.race([
 console.log();
 check("nothing was reported as wrong", messages.length === 0, messages.join("; ") || "no message");
 check("only known host calls", unexpected.size === 0, [...unexpected].join(", ") || "none missing");
+check("both takes are drawn", pictures === 2, `${pictures} waveform(s) in the dialog`);
 check("mutes are given back", tracks.every((t) => !t.mute), "both tracks audible");
 const placed = tracks[1]!.clips[0];
 check("the take is placed", placed?.name === "Double (Ablign)", placed?.name ?? "no clip");

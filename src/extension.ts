@@ -34,12 +34,19 @@ import {
   chainReference,
   prepareGuide,
   DEFAULT_SETTINGS,
-  INSTRUMENT_SETTINGS,
+  PRESETS,
   type AlignResult,
   type AlignSettings,
 } from "./align.js";
+import { previewTrack, PREVIEW_FLOOR_DB } from "./preview.js";
 
 const COMMAND = "ablign.align";
+
+/** Points of waveform per track, and for all tracks together. */
+const PREVIEW_COLUMNS = 3000;
+const PREVIEW_TOTAL = 60000;
+/** Longest the dialog waits for its waveforms, in milliseconds. */
+const PREVIEW_PATIENCE = 2500;
 
 /** Mean path cost above which two takes look like different material. */
 const MISMATCH_COST = 0.8;
@@ -209,6 +216,60 @@ async function renderTrack(
 ) {
   const rendered = await context.resources.renderPreFxAudio(track, from, to);
   return decodeAudioFile(await fs.readFile(rendered));
+}
+
+/** The dialog's waveforms, one per track; missing ones cost a picture, no more. */
+async function drawPreviews(
+  context: Context,
+  handles: Handle[],
+  from: number,
+  to: number,
+  tempo: number,
+): Promise<(string | null)[]> {
+  const waves: (string | null)[] = handles.map(() => null);
+  const columns = Math.min(PREVIEW_COLUMNS, Math.floor(PREVIEW_TOTAL / handles.length));
+
+  // Everything Live is asked for is read here, before the first await.
+  const jobs = handles.map((handle) => {
+    try {
+      return context
+        .getObjectFromHandle(handle, AudioTrack)
+        .arrangementClips.filter((clip) => clip.endTime > from && clip.startTime < to && !clip.muted)
+        .filter((clip): clip is AudioClip<"1.0.0"> => clip instanceof AudioClip)
+        .map((clip) => ({
+          filePath: clip.filePath,
+          startTime: clip.startTime,
+          endTime: clip.endTime,
+          startMarker: clip.startMarker,
+          endMarker: clip.endMarker,
+          warping: clip.warping,
+          ...(clip.warping
+            ? {
+                warpMarkers: clip.warpMarkers as unknown,
+                looping: clip.looping,
+                loopStart: clip.loopStart,
+                loopEnd: clip.loopEnd,
+              }
+            : {}),
+        }));
+    } catch (error) {
+      console.log(`[Ablign] no waveform: ${describeError(error)}`);
+      return [];
+    }
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(
+      jobs.map(async (clips, index) => {
+        waves[index] = (await previewTrack(clips, from, to, tempo, columns)) ?? null;
+      }),
+    ).catch((error: unknown) => console.log(`[Ablign] no waveform: ${describeError(error)}`)),
+    new Promise<void>((resolve) => (timer = setTimeout(resolve, PREVIEW_PATIENCE))),
+  ]);
+  clearTimeout(timer);
+  // A copy: whatever arrives late must not change a page already sent.
+  return [...waves];
 }
 
 /** Writes the aligned audio out and hands back its path inside the project. */
@@ -479,6 +540,9 @@ export function activate(activation: ActivationContext) {
     if (!song) return;
     const seconds = ((to - from) * 60) / song.tempo;
 
+    progress.stage = "opening the settings";
+    const waves = await drawPreviews(context, handles, from, to, song.tempo);
+
     const answer = await showDialog(
       context,
       {
@@ -486,14 +550,16 @@ export function activate(activation: ActivationContext) {
         range: `${seconds.toFixed(1)} s selected`,
         tracks: names,
         chain: false,
-        // What switching between voice and instrument puts on the sliders.
-        presets: {
-          voice: { maxShift: DEFAULT_SETTINGS.maxShiftMs, hold: DEFAULT_SETTINGS.holdPercent },
-          instrument: {
-            maxShift: INSTRUMENT_SETTINGS.maxShiftMs,
-            hold: INSTRUMENT_SETTINGS.holdPercent,
-          },
-        },
+        seconds,
+        waves,
+        floorDb: PREVIEW_FLOOR_DB,
+        // What switching the type puts on the sliders.
+        presets: Object.fromEntries(
+          Object.entries(PRESETS).map(([name, preset]) => [
+            name,
+            { maxShift: preset.maxShiftMs, hold: preset.holdPercent },
+          ]),
+        ),
         settings: {
           strength: DEFAULT_SETTINGS.strength,
           maxShift: DEFAULT_SETTINGS.maxShiftMs,
@@ -503,14 +569,14 @@ export function activate(activation: ActivationContext) {
           hold: DEFAULT_SETTINGS.holdPercent,
         },
       },
-      470,
-      650,
+      1000,
+      640,
     );
 
     if (!answer.apply) return;
 
     const settings: AlignSettings = {
-      material: answer.material === "instrument" ? "instrument" : "voice",
+      material: answer.material && answer.material in PRESETS ? answer.material : "voice",
       strength: answer.strength ?? DEFAULT_SETTINGS.strength,
       maxShiftMs: answer.maxShiftMs ?? DEFAULT_SETTINGS.maxShiftMs,
       smoothingMs: answer.smoothingMs ?? DEFAULT_SETTINGS.smoothingMs,

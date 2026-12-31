@@ -1,6 +1,6 @@
 # Changelog
 
-The latest `.ablx` is on the [releases page](https://github.com/Zo-Le-Dedrui/ablign/releases), with the notes for 1.2.0 and earlier.
+Download the latest version on [enzoo.fr](https://enzoo.fr/en/extensions.html). The notes for 1.2.0 and earlier are on the [releases page](https://github.com/Zo-Le-Dedrui/ablign/releases).
 
 ## 1.5.0: a new window, and drums
 

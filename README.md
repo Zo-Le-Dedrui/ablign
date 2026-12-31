@@ -6,6 +6,8 @@ Select a time range across the guide and one or more doubles → right-click →
 
 > This is a Live *extension*, not a plug-in. It installs into Live itself and runs from a right-click in the arrangement — it never sits in a device chain and does nothing in real time. It edits your Set when you ask it to, then gets out of the way.
 
+**[Download Ablign on enzoo.fr](https://enzoo.fr/en/extensions.html)**: free, the link arrives by email.
+
 Built on the Ableton Extensions SDK `1.0.0-beta.1`.
 
 ## How it works
@@ -209,7 +211,7 @@ Live 12 Suite on the **beta channel** — 12.4.5 or later, the build that ships 
 
 ## Install
 
-Download the `.ablx` from the [latest release](../../releases/latest) and drop it onto Live. That is the whole install — no build step, nothing else to fetch.
+Get the `.ablx` from [enzoo.fr](https://enzoo.fr/en/extensions.html): enter your email, and the download link arrives right away. Then drop the file onto Live. That is the whole install, with no build step.
 
 ## Building it yourself
 

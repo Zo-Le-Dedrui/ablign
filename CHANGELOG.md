@@ -2,6 +2,10 @@
 
 Download the latest version on [enzoo.fr](https://enzoo.fr/en/extensions.html). The notes for 1.2.0 and earlier are on the [releases page](https://github.com/Zo-Le-Dedrui/ablign/releases).
 
+## 1.5.1: Talismans Lab
+
+- Ablign is now part of Talismans Lab, and its window says so. The alignment itself has not changed.
+
 ## 1.5.0: a new window, and drums
 
 - **See what is out of time.** Every take is drawn with the guide's outline in gold on top. Where they part ways, the take is early or late.

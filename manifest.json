@@ -1,7 +1,7 @@
 {
     "name": "Ablign",
-    "author": "Zo-Le-Dedrui",
+    "author": "Talismans Lab",
     "entry": "dist/extension.js",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "minimumApiVersion": "1.0.0"
 }

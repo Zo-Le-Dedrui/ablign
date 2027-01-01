@@ -58,6 +58,14 @@
       .brand { display: flex; align-items: center; gap: 9px; }
       .brand svg { display: block; }
       h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+      .maker {
+        padding-left: 10px;
+        border-left: 1px solid var(--line, #3a3f47);
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.3px;
+        white-space: nowrap;
+      }
 
       .types {
         display: flex;
@@ -294,6 +302,7 @@
           </g>
         </svg>
         <h1>Ablign</h1>
+        <span class="maker">Talismans Lab</span>
       </div>
       <div class="types" id="types" role="radiogroup" aria-label="What the takes are" data-help="material">
         <label><input type="radio" name="material" value="voice" checked /><span>Voice</span></label>

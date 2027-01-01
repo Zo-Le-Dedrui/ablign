@@ -1,6 +1,6 @@
 # Ablign
 
-**An extension for Ableton Live** that lines vocal doubles and backing takes up with your lead take, so the words land together instead of smearing.
+**An extension for Ableton Live by [Talismans Lab](https://enzoo.fr/en/)** that lines vocal doubles and backing takes up with your lead take, so the words land together instead of smearing.
 
 Select a time range across the guide and one or more doubles → right-click → **Ablign to guide…** → tick which takes follow the lead, and they all come back time-aligned in one pass.
 
